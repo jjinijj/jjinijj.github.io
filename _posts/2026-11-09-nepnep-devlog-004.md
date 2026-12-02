@@ -1,15 +1,15 @@
 ---
 layout: post
-title: "[NineOuting] 개발일지 #004 — 음성 인식은 전화번호를 숫자로 적지 않는다"
+title: "[nepnep] 개발일지 #004 — 음성 인식은 전화번호를 숫자로 적지 않는다"
 description: "음성 인식이 전화번호를 공일공처럼 소리대로 적어서, 외부 AI로 보내기 전에 개인정보를 가리는 범위를 다시 정했다."
 date: 2026-11-09
-categories: NineOuting
+categories: nepnep
 tags: [speech-recognition, privacy, pii]
 ---
 
 ## 오늘의 개발 주제
 
-[#003](/nineouting/2026/11/05/nineouting-devlog-003.html)까지는 회의 내용을 얼마나 정확하게 적느냐를 다뤘다. 이번에는 그 글이 어디로 나가느냐를 다룬다.
+[#003](/nepnep/2026/11/05/nepnep-devlog-003.html)까지는 회의 내용을 얼마나 정확하게 적느냐를 다뤘다. 이번에는 그 글이 어디로 나가느냐를 다룬다.
 
 회의 요약, 회의록 초안, 문서 검색 기반 답변은 모두 회의 내용을 외부 AI 서비스로 보낸다. 회의 중에 말한 전화번호나 이메일도 그대로 나간다. 그래서 보내기 전에 개인정보를 가리고, 답을 받으면 되돌리는 기능을 넣었다.
 

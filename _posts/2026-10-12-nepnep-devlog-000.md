@@ -1,15 +1,15 @@
 ---
 layout: post
-title: "[NineOuting] 개발일지 #000 — Whisper는 재 보지도 않고 뺐다"
+title: "[nepnep] 개발일지 #000 — Whisper는 재 보지도 않고 뺐다"
 description: "실시간·무료·CPU라는 조건부터 정하자 Whisper는 실측 전에 빠졌고, 남은 모델을 우리 회의로 다시 재 chunk-64로 바꿨다."
 date: 2026-10-12
-categories: NineOuting
+categories: nepnep
 tags: [speech-recognition, model-selection, evaluation, streaming]
 ---
 
 ## 오늘의 개발 주제
 
-[#001](/nineouting/2026/10/14/nineouting-devlog-001.html)부터는 음성 인식 모델을 이미 정한 상태에서 시작한다. 이번 글은 그 앞 이야기다. 어떤 모델들을 봤고, 무엇을 왜 뺐고, 남은 후보를 어떻게 쟀는지 정리한다.
+[#001](/nepnep/2026/10/14/nepnep-devlog-001.html)부터는 음성 인식 모델을 이미 정한 상태에서 시작한다. 이번 글은 그 앞 이야기다. 어떤 모델들을 봤고, 무엇을 왜 뺐고, 남은 후보를 어떻게 쟀는지 정리한다.
 
 음성 인식 모델이라고 하면 가장 먼저 Whisper가 떠오른다. 그런데 Whisper는 실측 후보에 넣지 않았다. 성능을 재 보고 뺀 것이 아니라, 조건을 정하는 단계에서 빠졌다. 그 조건부터 적는다.
 
@@ -215,7 +215,7 @@ FLEURS 정답의 약 3분의 1에 숫자와 영어가 들어 있다. 모델은 �
 
 ## 다음 단계
 
-1. 프로토타입에 실제 마이크를 붙여 회의 중 정확도를 재기 → [#001](/nineouting/2026/10/14/nineouting-devlog-001.html)
+1. 프로토타입에 실제 마이크를 붙여 회의 중 정확도를 재기 → [#001](/nepnep/2026/10/14/nepnep-devlog-001.html)
 2. 빠진 글자를 줄이는 설정 찾기
 3. 실제 서비스 서버 CPU에서 속도 다시 재기
 4. 174m 라이선스 확인

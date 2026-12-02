@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+{%- comment -%}
+  옛 주소로 들어오면 새 주소로 넘긴다. redirects/ 안의 파일이 이 레이아웃을 쓴다.
+  (NineOuting → nepnep 으로 이름을 바꾸면서 /nineouting/… 주소를 남겨 두려고 만들었다.)
+{%- endcomment -%}
+<html lang="{{ site.lang | default: 'ko' }}">
+<head>
+  <meta charset="utf-8">
+  <title>이동했습니다</title>
+  <link rel="canonical" href="{{ page.redirect_to | absolute_url }}">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="0; url={{ page.redirect_to | relative_url }}">
+  <script>location.replace({{ page.redirect_to | relative_url | jsonify }} + location.hash);</script>
+</head>
+<body>
+  <p>글 주소가 바뀌었습니다. <a href="{{ page.redirect_to | relative_url }}">새 주소로 이동</a></p>
+</body>
+</html>

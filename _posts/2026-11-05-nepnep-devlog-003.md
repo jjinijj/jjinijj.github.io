@@ -1,15 +1,15 @@
 ---
 layout: post
-title: "[NineOuting] 개발일지 #003 — 코드가 막은 교정이 모두 틀린 것은 아니었다"
+title: "[nepnep] 개발일지 #003 — 코드가 막은 교정이 모두 틀린 것은 아니었다"
 description: "오인식 교정 단계의 안전 규칙이 맞는 교정까지 막고 있어서, 막힌 사례를 하나씩 다시 보며 규칙을 풀었다."
 date: 2026-11-05
-categories: NineOuting
+categories: nepnep
 tags: [speech-recognition, llm, error-correction, validation]
 ---
 
 ## 오늘의 개발 주제
 
-[#002](/nineouting/2026/11/01/nineouting-devlog-002.html)까지는 음성 인식 자체의 정확도를 올렸다. 그래도 틀린 글자는 남는다. 19분짜리 실제 회의 녹음을 음성 인식, 요약, 회의록 초안까지 끝까지 돌려 보니 "Terraform"이 "테로폰"으로 적힌 채 회의록까지 들어갔다.
+[#002](/nepnep/2026/11/01/nepnep-devlog-002.html)까지는 음성 인식 자체의 정확도를 올렸다. 그래도 틀린 글자는 남는다. 19분짜리 실제 회의 녹음을 음성 인식, 요약, 회의록 초안까지 끝까지 돌려 보니 "Terraform"이 "테로폰"으로 적힌 채 회의록까지 들어갔다.
 
 회의록은 저장되고 검색 대상이 된다. 그래서 회의록 초안을 만들기 전에 오인식을 한 번 더 바로잡는 단계를 넣기로 했다.
 
