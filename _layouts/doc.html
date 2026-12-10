@@ -24,3 +24,24 @@ layout: default
   </div>
 </article>
 {% include toc-script.html %}
+{%- if page.mermaid %}
+{%- comment -%}
+  front matter 에 mermaid: true 인 문서만 불러온다 (<pre class="mermaid"> 를 그림으로 바꾼다).
+  버전을 올릴 때는 integrity 값도 새로 계산해야 한다:
+    curl -s https://cdn.jsdelivr.net/npm/mermaid@<버전>/dist/mermaid.min.js | openssl dgst -sha384 -binary | openssl base64 -A
+{%- endcomment %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"
+        integrity="sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO" crossorigin="anonymous"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    securityLevel: "strict",
+    theme: "base",
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, Apple SD Gothic Neo, sans-serif",
+    themeVariables: {
+      primaryColor: "#e6eaf4", primaryBorderColor: "#1c2e5e", primaryTextColor: "#141b2d",
+      lineColor: "#3b5089", tertiaryColor: "#fff3f0", fontSize: "14px"
+    }
+  });
+</script>
+{%- endif %}

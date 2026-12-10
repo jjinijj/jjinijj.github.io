@@ -406,3 +406,7 @@ table {
   li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid $line; }
   li:first-child { border-top: 0; }
   .doc-card-desc { color: $muted; font-size: 15px; } }
+// 문서 안 Mermaid 그림 (데이터 구조 등). 스크립트가 그리기 전에는 글자로 보이므로 회색 상자로 둔다.
+.post-content pre.mermaid { background: #fff; color: $ink; border: 1px solid $line; border-radius: 12px; padding: 20px; overflow-x: auto; text-align: center;
+  svg { max-width: 100%; height: auto; }
+}
