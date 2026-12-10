@@ -25,6 +25,7 @@ header_pages:
   - categories.md
   - tistory.md
   - tags.md
+  - docs.md
   - about.markdown
   
 description: >- # this means to ignore newlines until "baseurl:"
@@ -66,6 +67,12 @@ projects:
   Ovendo:
     color: "#E69F00"
     description: "베이킹이 잘못됐을 때 원인을 짚어 주는 Rule 기반 베이킹 어시스턴트"
+
+# 프로젝트별 API 문서 (_docs/<프로젝트>/*.md). 글이 아니라서 홈 목록·피드·시리즈에 들어가지 않는다.
+# 주소는 문서마다 permalink 로 정한다 (/docs/<프로젝트>/…).
+collections:
+  docs:
+    output: true
 
 # Build settings
 theme: minima

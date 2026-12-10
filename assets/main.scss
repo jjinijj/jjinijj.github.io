@@ -388,3 +388,21 @@ table {
   border-radius: 10px; border: 1px solid #c9d1e4; color: $ink; font-size: 15px; font-weight: 500;
   &:hover { border-color: $ink; color: $ink; }
   &.btn-ink { background: $ink; border-color: $ink; color: #fff; &:hover { color: #fff; background: $ink-900; } } }
+
+// ---- API 문서 (_layouts/doc.html, doc-redoc.html) ----
+.doc-desc { margin: 0; max-width: 720px; color: $muted; font-size: 16px; line-height: 1.7; }
+.doc-tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; border-bottom: 1px solid $line;
+  a, a:visited { padding: 8px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: $muted;
+    font-size: 15px; font-weight: 600; }
+  a:hover { color: $ink; }
+  a.is-current { color: $text; border-bottom-color: $coral; } }
+.doc-redoc-intro { padding-top: 40px; max-width: 720px; margin-left: auto; margin-right: auto; }
+.doc-redoc { border-top: 1px solid $line; min-height: 60vh; }
+// 문서 목록 (/docs/)
+.doc-index { display: grid; gap: 20px; }
+.doc-card { border: 1px solid $line; border-radius: 12px; padding: 24px 28px;
+  h2 { margin-top: 0 !important; }
+  ul { list-style: none; margin: 0; }
+  li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid $line; }
+  li:first-child { border-top: 0; }
+  .doc-card-desc { color: $muted; font-size: 15px; } }

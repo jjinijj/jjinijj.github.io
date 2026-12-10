@@ -1,0 +1,24 @@
+{%- comment -%}
+  API 문서 머리: 프로젝트 칩 · "API 문서" · 버전·고친 날 / 제목 / 설명 / 같은 프로젝트 문서 탭.
+  doc.html 과 doc-redoc.html 이 같이 쓴다.
+{%- endcomment -%}
+{%- assign project_docs = site.docs | where: "project", page.project | sort: "order" -%}
+<header class="post-hero">
+  <div class="wrapper post-hero-inner">
+    <p class="post-hero-meta mono">
+      <a class="cat-chip" href="{{ '/categories/' | relative_url }}#{{ page.project | slugify }}">{{ page.project | escape }}</a>
+      <span class="post-no">API 문서</span>
+      {%- if page.api_version %}<span class="muted">v{{ page.api_version | escape }}</span>{% endif -%}
+      {%- if page.updated %}<time class="muted" datetime="{{ page.updated | date_to_xmlschema }}">{{ page.updated | date: "%Y.%m.%d" }} 기준</time>{% endif -%}
+    </p>
+    <h1 class="post-title">{{ page.title | escape }}</h1>
+    {%- if page.description %}<p class="doc-desc">{{ page.description | escape }}</p>{% endif -%}
+    {%- if project_docs.size > 1 -%}
+    <nav class="doc-tabs" aria-label="{{ page.project | escape }} API 문서">
+      {%- for d in project_docs -%}
+      <a href="{{ d.url | relative_url }}"{% if d.url == page.url %} class="is-current" aria-current="page"{% endif %}>{{ d.nav_title | default: d.title | escape }}</a>
+      {%- endfor -%}
+    </nav>
+    {%- endif -%}
+  </div>
+</header>

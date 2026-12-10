@@ -1,0 +1,21 @@
+---
+layout: default
+---
+{%- comment -%}
+  OpenAPI 명세를 Redoc 으로 보여 주는 문서. front matter 의 spec 에 JSON 경로를 넣는다.
+  Redoc 은 버전을 고정하고(2.5.4) integrity 로 파일이 바뀌지 않았는지 확인한다.
+  버전을 올릴 때는 integrity 값도 새로 계산해야 한다:
+    curl -s https://cdn.jsdelivr.net/npm/redoc@<버전>/bundles/redoc.standalone.js | openssl dgst -sha384 -binary | openssl base64 -A
+{%- endcomment -%}
+<article class="doc">
+  {% include doc-head.html %}
+  {%- assign intro = content | strip -%}
+  {%- if intro != "" %}<div class="wrapper doc-redoc-intro post-content">{{ content }}</div>{% endif %}
+  <div class="doc-redoc">
+    <redoc spec-url="{{ page.spec | relative_url }}" expand-responses="200,202" path-in-middle-panel="true"
+      theme='{"colors":{"primary":{"main":"#1c2e5e"},"text":{"primary":"#141b2d"}},"typography":{"fontSize":"15px","fontFamily":"Pretendard Variable, Pretendard, -apple-system, Apple SD Gothic Neo, sans-serif","headings":{"fontFamily":"Pretendard Variable, Pretendard, -apple-system, Apple SD Gothic Neo, sans-serif","fontWeight":"700"},"code":{"fontFamily":"JetBrains Mono, ui-monospace, Menlo, monospace"}},"sidebar":{"backgroundColor":"#f6f7fa","activeTextColor":"#c4473a"},"rightPanel":{"backgroundColor":"#0f1b3d"}}'></redoc>
+    <noscript><p class="wrapper">이 문서는 스크립트로 그린다. <a href="{{ page.spec | relative_url }}">OpenAPI 명세(JSON)</a>를 바로 받을 수 있다.</p></noscript>
+  </div>
+</article>
+<script src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"
+        integrity="sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5" crossorigin="anonymous"></script>

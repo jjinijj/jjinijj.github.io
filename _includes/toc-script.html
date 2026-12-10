@@ -1,0 +1,29 @@
+{%- comment -%}
+  본문(.post-content) h2·h3 로 사이드바 목차(.toc)를 만든다. 글(post.html)과 문서(doc.html)가 같이 쓴다.
+{%- endcomment -%}
+<script>
+(function () {
+  // 본문 h2·h3 로 목차를 만든다. 지금 읽는 구역은 코랄 선으로 표시.
+  var toc = document.querySelector('.toc');
+  var heads = document.querySelectorAll('.post-content h2[id], .post-content h3[id]');
+  if (!toc || heads.length < 2) return;
+  var ul = toc.querySelector('ul'), links = [];
+  heads.forEach(function (h) {
+    var li = document.createElement('li'), a = document.createElement('a');
+    a.href = '#' + h.id; a.textContent = h.textContent;
+    if (h.tagName === 'H3') li.className = 'is-sub';
+    li.appendChild(a); ul.appendChild(li); links.push(a);
+  });
+  toc.hidden = false;
+  function onScroll() {
+    var cur = 0;
+    heads.forEach(function (h, i) { if (h.getBoundingClientRect().top < 120) cur = i; });
+    links.forEach(function (a, i) {
+      a.classList.toggle('is-active', i === cur);
+      if (i === cur) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>

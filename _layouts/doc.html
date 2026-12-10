@@ -1,0 +1,26 @@
+---
+layout: default
+---
+{%- comment -%}
+  마크다운으로 쓴 API 문서 (개요, WebSocket 명세 등). 글 상세와 같은 본문 폭 + 오른쪽 목차.
+  front matter: title, nav_title(탭 이름), project(카테고리 이름과 같게), order, permalink, updated, api_version, description
+{%- endcomment -%}
+<article class="doc">
+  {% include doc-head.html %}
+  <div class="wrapper post-layout">
+    <div class="post-main">
+      <div class="post-content">
+        {{ content }}
+      </div>
+    </div>
+    <aside class="post-side">
+      <div class="post-side-inner">
+        <nav class="toc" aria-labelledby="toc-title" hidden>
+          <h2 id="toc-title" class="mono">목차</h2>
+          <ul></ul>
+        </nav>
+      </div>
+    </aside>
+  </div>
+</article>
+{% include toc-script.html %}
