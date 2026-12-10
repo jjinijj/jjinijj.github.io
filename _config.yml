@@ -58,6 +58,11 @@ projects:
   nepnep:
     color: "#009E73"
     description: "회의 중 말을 실시간으로 받아 적고 안건을 정리하는 서비스"
+    # Docs 목록에 문서 다음으로 붙는 파일 (PDF 등). title, url, description
+    files:
+      - title: "nepnep 기술서 (PDF)"
+        url: "/docs/nepnep/nepnep.pdf"
+        description: "프로젝트 전체를 정리한 기술서. 기획 배경, 화면 기획, 시스템 설계, 구현·검증을 다루고 팀원 담당 부분도 들어 있다."
   WhereWe:
     color: "#CC79A7"
     description: "nepnep을 혼자 다시 만든 대면 회의 보드. 정한 것과 쟁점을 공용 화면에 띄운다"
