@@ -1,0 +1,6746 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "TripBranch API",
+  "version": "0.1.0",
+  "description": "서울 여행지를 대화로 추천하는 TripBranch의 백엔드 API.\n\n## 인증\nSupabase 로그인(게스트 익명 로그인 포함)으로 받은 토큰을 `Authorization: Bearer <token>` 헤더로 보낸다.\n\n- **선택**: 헤더가 없으면 익명으로 처리한다. 헤더가 있는데 검증에 실패하면 401이다.\n- **필수**: 헤더가 없어도 401이다. 사용자별로 저장하는 API가 여기에 속한다.\n\n## 오류 응답\n모든 HTTP 오류는 같은 모양이다. `retryable`이 true면 같은 요청을 다시 보내도 된다.\n\n```json\n{ \"error\": { \"code\": \"provider_unavailable\", \"message\": \"…\", \"retryable\": true, \"details\": null } }\n```\n\n## 스트리밍 채팅 이벤트\n`POST /api/chat/stream`은 SSE로 다음 이벤트를 보낸다. 모든 이벤트에 `elapsed_ms`가 들어간다.\n\n| 이벤트 | 내용 |\n|---|---|\n| `progress` | 처리 단계와 안내 문구 |\n| `location_resolved` | 이번 턴에 정해진 출발지·검색 위치 |\n| `result` | 추천 카드 (답변 문장보다 먼저) |\n| `message_start` / `message_delta` | 답변 문장 시작과 조각 |\n| `done` | 최종 응답 전체 |\n| `follow_ups` | 후속 질문 버튼 문구 (`done` 뒤) |\n| `error` | 처리 실패 |\n"
+ },
+ "tags": [
+  {
+   "name": "기본"
+  },
+  {
+   "name": "대화"
+  },
+  {
+   "name": "장소 검색"
+  },
+  {
+   "name": "세션"
+  },
+  {
+   "name": "대화 기록"
+  },
+  {
+   "name": "저장 일정"
+  },
+  {
+   "name": "계정"
+  },
+  {
+   "name": "피드백·운영 통계"
+  }
+ ],
+ "paths": {
+  "/api/health": {
+   "get": {
+    "tags": [
+     "기본"
+    ],
+    "summary": "모니터링",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "서버가 떠 있는지만 확인한다. DB·외부 API는 보지 않는다.\n\n**인증**: 없음"
+   }
+  },
+  "/api/chat": {
+   "post": {
+    "tags": [
+     "대화"
+    ],
+    "summary": "채팅 (스트리밍을 못 쓸 때)",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "사용자 발화 하나를 받아 의도 판단 → 조건 병합 → 정보 수집 → 추천/일정/정보 답변까지 한 번에 처리하고 JSON 한 덩어리로 돌려준다. `language: \"en\"`이면 입력을 한국어로 번역해 처리하고 답변을 다시 영어로 번역한다. 응답은 세션의 화면 기록에도 남는다.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/chat/place-details": {
+   "post": {
+    "tags": [
+     "대화"
+    ],
+    "summary": "추천·정보 카드의 상세 모달",
+    "description": "카드 한 곳의 상세 정보(주소·운영시간·사진·취향 근거 등)를 LLM 없이 조회한다. 이름으로 장소를 찾되, `place_id`를 보내면 찾은 장소의 ID와 대조해 다르면 `no_data`로 답한다(동명 장소 오표시 방지). 실패는 HTTP 오류가 아니라 `status`(`success`/`no_data`/`unavailable`)로 알린다.\n\n**인증**: 없음",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecommendationPlaceDetailRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecommendationPlaceDetailResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chat/place-details/reason": {
+   "post": {
+    "tags": [
+     "대화"
+    ],
+    "summary": "상세 모달의 \"AI가 추천하는 이유\"",
+    "description": "상세 카드의 추천 이유 문장만 따로 만든다. 상세조회가 이 문장 생성(1~2초)을 기다리지 않게 나눈 호출이다. 취향 태그가 없는 장소이거나 기능이 꺼져 있거나 LLM이 실패하면 오류 없이 `ai_reason: null`을 돌려준다.\n\n**인증**: 없음",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlaceReasonRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlaceReasonResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/chat/stream": {
+   "post": {
+    "tags": [
+     "대화"
+    ],
+    "summary": "채팅 기본 경로",
+    "description": "`/api/chat`과 같은 처리를 SSE(Server-Sent Events)로 흘려 보낸다. 요청 본문은 `/api/chat`과 같다. 이벤트 순서는 아래 [스트리밍 이벤트](#스트리밍-이벤트) 참고.\n\n**인증**: 선택",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "SSE 스트림 (text/event-stream). 이벤트 목록은 문서 상단 참고",
+      "content": {
+       "text/event-stream": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/transcribe": {
+   "post": {
+    "tags": [
+     "대화"
+    ],
+    "summary": "음성 입력 버튼",
+    "description": "WAV 녹음 본문을 받아 Gemini로 전사한 텍스트만 돌려준다. 결과를 대화로 보내지 않으며, 화면이 입력창에 채운 뒤 `/api/chat`으로 보낸다. 녹음은 저장하지 않는다.\n\n- **요청 본문**: 원시 바이너리. `Content-Type: audio/wav` 또는 `audio/x-wav`\n- **크기 상한**: 10MB\n\n**인증**: 선택\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 415 | `unsupported_audio_format` | WAV가 아님 |\n| 413 | `audio_too_large` | 10MB 초과 |\n| 422 | `empty_audio` | 본문이 비어 있음 (retryable) |",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TranscriptionResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/places/similar-by-photo": {
+   "post": {
+    "tags": [
+     "장소 검색"
+    ],
+    "summary": "사진으로 장소 찾기",
+    "description": "사진 한 장과 위치를 받아 주변에서 분위기가 닮은 장소를 유사도 순으로 돌려준다. 의도 판단과 추천 점수 계산을 거치지 않고, 영업 중 여부 같은 필수 조건만 거른다.\n\n- **요청 형식**: `multipart/form-data`\n- **위치 결정 순서**: `location_query` → 세션이 이미 잡은 검색 위치(검색지 → 출발지) → `latitude`/`longitude`. 셋 다 없으면 422 `location_required`\n- **사진**: JPEG/PNG/WebP/HEIC/HEIF, 10MB 이하. 저장하지 않는다\n- **limit**: 기본 10, 최대 30 (범위 밖은 1~30으로 자름)\n- 성공하면 세션을 만들거나 이어 쓰고, 그 턴을 대화 기록에 남긴다(`session_id`가 응답에 실림)\n\n**인증**: 선택\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 415 | `unsupported_image_format` | 허용 형식 아님 |\n| 413 | `image_too_large` | 10MB 초과 |\n| 422 | `empty_image` | 파일이 비어 있음 (retryable) |\n| 422 | `location_required` | 위치를 정할 수 없음 |",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/PhotoSearchForm"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PhotoSimilarPlacesResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/places/search": {
+   "get": {
+    "tags": [
+     "장소 검색"
+    ],
+    "summary": "위치 설정 화면의 장소 검색",
+    "description": "검색어로 서울 안의 장소 후보를 최대 5곳 찾는다. 검색어에 \"서울\"이나 구 이름이 없으면 앞에 \"서울\"을 붙여 검색한다. 서울 밖 후보는 빼고 그 수를 `outside_service_area_count`로 따로 알린다. 상호 검색 결과가 0건이면 주소·지명 해석으로 한 곳을 더 찾아본다.\n\n**인증**: 선택\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 400 | `invalid_request` | 공백만 입력 |\n| 503 | `provider_unavailable 등` | 외부 조회 실패 (retryable) |",
+    "parameters": [
+     {
+      "name": "query",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "검색어. 예: \"안국역\"",
+       "title": "Query"
+      },
+      "description": "검색어. 예: \"안국역\""
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlaceSearchResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sessions": {
+   "get": {
+    "tags": [
+     "대화 기록"
+    ],
+    "summary": "사이드바 채팅 히스토리",
+    "description": "내 대화 목록. 대화 내용은 담지 않는다.\n\n**인증**: 필수",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionsResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sessions/{session_id}": {
+   "get": {
+    "tags": [
+     "대화 기록"
+    ],
+    "summary": "지난 대화 열기",
+    "description": "지난 대화 하나의 화면 기록. `/api/state`와 달리 30분 만료를 적용하지 않는다. 읽기만 하며 세션을 되살리지 않는다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `session_ownership_mismatch` | 남의 대화 |\n| 404 | `session_not_found` | 없는 대화 |",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionDetail"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sessions/{session_id}/resume": {
+   "post": {
+    "tags": [
+     "대화 기록"
+    ],
+    "summary": "지난 대화 이어서 말하기",
+    "description": "만료된 세션을 다시 활성으로 돌리고 낡은 조건을 버린 뒤 상세를 돌려준다. 응답의 `resumable`은 항상 `true`다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `session_ownership_mismatch` | 남의 대화 |\n| 404 | `session_not_found` | 없는 대화 |",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionDetail"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/state/{session_id}/title": {
+   "patch": {
+    "tags": [
+     "세션"
+    ],
+    "summary": "사이드바 대화 이름 바꾸기",
+    "description": "대화 이름을 바꾼다. 서버가 세션 소유자와 요청자를 대조한다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `session_ownership_mismatch` | 남의 대화 |\n| 404 | `session_not_found` | 없는 대화 |",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameSessionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionSummary"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/schedules": {
+   "get": {
+    "tags": [
+     "저장 일정"
+    ],
+    "summary": "저장한 일정 목록",
+    "description": "최근 저장순. 일정 본문(payload)은 담지 않는다.\n\n**인증**: 필수",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedSchedulesResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "저장 일정"
+    ],
+    "summary": "일정 저장 버튼",
+    "description": "일정을 저장한다. **멱등**이다 — 같은 사용자가 같은 `run_id`로 다시 보내면 새로 만들지 않고 기존 것을 돌려준다. 제목은 화면이 정해 보낸다.\n\n**인증**: 필수",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaveScheduleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedScheduleDetail"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/schedules/{schedule_id}": {
+   "get": {
+    "tags": [
+     "저장 일정"
+    ],
+    "summary": "저장 일정 열기",
+    "description": "저장 일정 하나. payload는 저장 시점의 값이라 도착 시각·이동 시간도 그때 기준이다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `saved_schedule_ownership_mismatch` | 남의 일정 |\n| 404 | `saved_schedule_not_found` | 없는 일정 |",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedScheduleDetail"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "저장 일정"
+    ],
+    "summary": "저장 일정 삭제",
+    "description": "이미 없으면 오류가 아니라 `deleted: false`다. 남의 일정이면 403이다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `saved_schedule_ownership_mismatch` | 남의 일정 |",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeleteScheduleResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/schedules/{schedule_id}/title": {
+   "patch": {
+    "tags": [
+     "저장 일정"
+    ],
+    "summary": "저장 일정 이름 바꾸기",
+    "description": "저장 일정의 이름을 바꾼다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `saved_schedule_ownership_mismatch` | 남의 일정 |\n| 404 | `saved_schedule_not_found` | 없는 일정 |",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameScheduleRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedScheduleSummary"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/state/{session_id}": {
+   "get": {
+    "tags": [
+     "세션"
+    ],
+    "summary": "상태 동기화",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionContextResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "세션의 현재 조건·노출 장소·제외 장소·만료 여부를 돌려준다. 세션이 없거나 만료됐으면 `session_exists: false`다.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "세션"
+    ],
+    "summary": "채팅 초기화",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeleteSessionResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "세션 상태와 이력을 지운다. 없는 세션이면 `deleted: false`다.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/state/{session_id}/saved-places": {
+   "get": {
+    "tags": [
+     "세션"
+    ],
+    "summary": "추천 카드 담기 목록",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPlacesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "세션 보관함에 담긴 장소 목록.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "세션"
+    ],
+    "summary": "추천 카드 담기 버튼",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SavePlaceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPlacesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "장소를 보관함에 담는다. 의도 판단을 거치지 않는 버튼 동작이다. 이 세션에서 실제로 추천된 장소만 담을 수 있다. 응답은 담긴 목록 전체다.\n\n**인증**: 선택\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 400 | `saved_place_not_recommended` | 이 세션에서 추천된 적 없는 장소 |",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/state/{session_id}/saved-places/{place_id}": {
+   "delete": {
+    "tags": [
+     "세션"
+    ],
+    "summary": "추천 카드 빼기 버튼",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     },
+     {
+      "name": "place_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Place Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPlacesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "보관함에서 장소를 뺀다. 응답은 남은 목록 전체다.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/preferences": {
+   "get": {
+    "tags": [
+     "계정"
+    ],
+    "summary": "취향 설정 화면·홈",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserPreferencesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "계정에 저장된 취향 목록. 게스트(익명 로그인)도 쓸 수 있다.\n\n**인증**: 필수",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "계정"
+    ],
+    "summary": "취향 저장",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplacePreferencesRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserPreferencesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "취향 목록을 **통째로 교체**한다. 빈 배열은 전부 해제다.\n\n**인증**: 필수",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/favorites": {
+   "get": {
+    "tags": [
+     "계정"
+    ],
+    "summary": "위치 설정 화면·사이드바",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserFavoritesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "계정에 저장된 즐겨찾기 장소 목록. 게스트도 쓸 수 있다.\n\n**인증**: 필수",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "계정"
+    ],
+    "summary": "즐겨찾기 담기·지우기·이름 바꾸기",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplaceFavoritesRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserFavoritesResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "즐겨찾기 목록을 **통째로 교체**한다(순서 포함). 빈 배열은 전부 삭제다.\n\n**인증**: 필수",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/account": {
+   "delete": {
+    "tags": [
+     "계정"
+    ],
+    "summary": "사이드바 계정 팝업의 회원 탈퇴",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeleteAccountResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "요청한 본인의 데이터와 계정을 지운다. 본문을 받지 않고 토큰의 사용자만 지운다.\n\n**인증**: 필수\n\n| 상태 | code | 상황 |\n|---|---|---|\n| 403 | `account_deletion_not_applicable` | 게스트 계정 |\n| 503 | `account_deletion_failed` | 삭제 도중 실패 (retryable, 다시 눌러도 됨) |",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/feedback": {
+   "post": {
+    "tags": [
+     "피드백·운영 통계"
+    ],
+    "summary": "답변 좋아요/싫어요",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordFeedbackRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecordFeedbackResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "특정 응답(`run_id`)에 대한 좋아요/싫어요를 기록한다.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/feedback/dislikes": {
+   "get": {
+    "tags": [
+     "피드백·운영 통계"
+    ],
+    "summary": "개발자용 (전용 화면 없음)",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DislikeFeedbackResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "최근 싫어요 목록과 그 응답을 만든 프롬프트 버전 정보. 쿼리 `limit` 기본 50.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/feedback/stats": {
+   "get": {
+    "tags": [
+     "피드백·운영 통계"
+    ],
+    "summary": "Ops 패널 피드백 통계",
+    "parameters": [
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Since"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     },
+     {
+      "name": "top_intents",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 20,
+       "title": "Top Intents"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeedbackStatsResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "피드백을 평가·사유·의도별로 집계한다. 쿼리 `since`/`until`(ISO 날짜시각), `top_intents` 기본 20.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/trace/stats": {
+   "get": {
+    "tags": [
+     "피드백·운영 통계"
+    ],
+    "summary": "Ops 패널 실행 추적",
+    "parameters": [
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Since"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     },
+     {
+      "name": "recent_errors_limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 20,
+       "title": "Recent Errors Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TraceStatsResponse"
+        }
+       }
+      }
+     }
+    },
+    "description": "실행 단계별 평균 지연과 최근 오류를 집계한다. 쿼리 `since`/`until`, `recent_errors_limit` 기본 20.\n\n**인증**: 선택",
+    "security": [
+     {},
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "AgentRequest": {
+    "properties": {
+     "user_input": {
+      "type": "string",
+      "minLength": 1,
+      "title": "User Input",
+      "description": "사용자 발화. 버튼 클릭 요청에도 버튼 문구를 채워 보낸다(채팅 기록 표시용)"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "ko",
+       "en"
+      ],
+      "title": "Language",
+      "default": "ko",
+      "description": "화면 언어. `en`이면 서버가 한국어로 번역해 처리하고 답변을 영어로 돌려준다"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id",
+      "description": "첫 발화는 비움. 이후 응답의 `state.session_id`를 그대로 보낸다"
+     },
+     "device_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Location",
+      "description": "기기 GPS `\"위도,경도\"`. 형식이 틀리면 그 턴만 무시"
+     },
+     "selected_search_center": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Selected Search Center",
+      "description": "위치 설정 화면에서 고른 검색 위치 이름(예: \"안국역\"). 이번 발화가 위치를 말하지 않았을 때만 쓴다"
+     },
+     "selected_current_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Selected Current Location",
+      "description": "위치 설정 화면에서 고른 출발지 이름. 이동시간 기준점. 비어 있으면 기기 좌표를 쓴다"
+     },
+     "conversation_place_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Place Name",
+      "description": "직전 정보 카드의 장소 이름. \"여기/이곳\"을 풀 때 쓴다"
+     },
+     "clarification_choice": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clarification Choice",
+      "description": "되묻기 버튼을 누르면 그 버튼의 `id`. 이 값이 있으면 의도 분류를 다시 하지 않는다"
+     },
+     "travel_origin_override": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TravelOrigin"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "\"OO 기준으로 다시 보기\" 버튼. 직전 조건을 그대로 쓰고 이동 기준점만 바꿔 다시 돈다"
+     },
+     "schedule_from_saved": {
+      "type": "boolean",
+      "title": "Schedule From Saved",
+      "default": false,
+      "description": "보관함의 \"이 장소들로 일정 짜기\" 버튼. 보관함이 비어 있으면 평소대로 처리"
+     },
+     "debug_ignore_operating_hours": {
+      "type": "boolean",
+      "title": "Debug Ignore Operating Hours",
+      "default": false,
+      "description": "개발자 채팅 전용. 이번 턴만 영업 종료 장소도 후보에 넣는다"
+     },
+     "recent_follow_ups": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Recent Follow Ups",
+      "description": "화면이 최근에 보여준 후속 질문 버튼 문구(최대 3개). 같은 문구를 다시 권하지 않게 한다"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_input"
+    ],
+    "title": "AgentRequest"
+   },
+   "AgentResponse": {
+    "properties": {
+     "llm_output": {
+      "$ref": "#/components/schemas/LLMOutput"
+     },
+     "state": {
+      "$ref": "#/components/schemas/StateApplyResponse"
+     },
+     "recommendations": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RecommendationResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "schedule": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScheduleResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "comparison": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ComparisonResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "info_place_card": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InfoPlaceCard"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "secondary_info_place_card": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InfoPlaceCard"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "message_footnote": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message Footnote"
+     },
+     "suggested_follow_ups": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Suggested Follow Ups"
+     },
+     "llm_execution": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LLMExecutionMetadata"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tool_execution": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolExecutionDebug"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tool_executions": {
+      "items": {
+       "$ref": "#/components/schemas/ToolExecutionDebug"
+      },
+      "type": "array",
+      "title": "Tool Executions"
+     },
+     "langfuse_trace_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Langfuse Trace Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "llm_output",
+     "state",
+     "message"
+    ],
+    "title": "AgentResponse"
+   },
+   "AmbiguousField": {
+    "properties": {
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "user_input": {
+      "type": "string",
+      "title": "User Input"
+     },
+     "candidates": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Candidates"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "field",
+     "user_input",
+     "candidates",
+     "reason"
+    ],
+    "title": "AmbiguousField"
+   },
+   "ApiContextView": {
+    "properties": {
+     "gps_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gps Location"
+     },
+     "api_weather": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Weather"
+     },
+     "gps_expired": {
+      "type": "boolean",
+      "title": "Gps Expired",
+      "default": true
+     },
+     "weather_expired": {
+      "type": "boolean",
+      "title": "Weather Expired",
+      "default": true
+     },
+     "gps_location_confirmed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gps Location Confirmed At"
+     }
+    },
+    "type": "object",
+    "title": "ApiContextView"
+   },
+   "AppliedOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "title": "Op"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "before_value": {
+      "title": "Before Value"
+     },
+     "after_value": {
+      "title": "After Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "op",
+     "field"
+    ],
+    "title": "AppliedOperation"
+   },
+   "PhotoSearchForm": {
+    "properties": {
+     "image": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "Image",
+      "description": "분위기를 찾을 사진"
+     },
+     "location_query": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Query",
+      "description": "지역명. 예: \"성수동\""
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id",
+      "description": "대화 세션. 앞 턴이 잡은 위치를 이어받는다"
+     },
+     "latitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latitude",
+      "description": "기기 GPS 위도"
+     },
+     "longitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Longitude",
+      "description": "기기 GPS 경도"
+     },
+     "search_radius_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search Radius Km",
+      "description": "검색 반경(km)"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit",
+      "description": "돌려줄 장소 수",
+      "default": 10
+     }
+    },
+    "type": "object",
+    "required": [
+     "image"
+    ],
+    "title": "Body_similar_by_photo_api_places_similar_by_photo_post"
+   },
+   "CandidateConcentrationDebug": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "is_proxy": {
+      "type": "boolean",
+      "title": "Is Proxy",
+      "default": false
+     },
+     "proxy_place_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proxy Place Name"
+     },
+     "proxy_distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proxy Distance Km"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "name",
+     "status"
+    ],
+    "title": "CandidateConcentrationDebug"
+   },
+   "ChatSessionDetail": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "turns": {
+      "items": {
+       "$ref": "#/components/schemas/ConversationTurn"
+      },
+      "type": "array",
+      "title": "Turns"
+     },
+     "recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/PastRecommendation"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     },
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/SessionMessage"
+      },
+      "type": "array",
+      "title": "Messages"
+     },
+     "restore_from_messages": {
+      "type": "boolean",
+      "title": "Restore From Messages",
+      "default": false
+     },
+     "last_active_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Active At"
+     },
+     "resumable": {
+      "type": "boolean",
+      "title": "Resumable"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "title",
+     "last_active_at",
+     "resumable"
+    ],
+    "title": "ChatSessionDetail"
+   },
+   "ChatSessionSummary": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "last_active_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Active At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "title",
+     "last_active_at"
+    ],
+    "title": "ChatSessionSummary"
+   },
+   "ChatSessionsResponse": {
+    "properties": {
+     "sessions": {
+      "items": {
+       "$ref": "#/components/schemas/ChatSessionSummary"
+      },
+      "type": "array",
+      "title": "Sessions"
+     }
+    },
+    "type": "object",
+    "title": "ChatSessionsResponse"
+   },
+   "ClarificationOption": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "resolved_intent": {
+      "$ref": "#/components/schemas/Intent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "resolved_intent"
+    ],
+    "title": "ClarificationOption"
+   },
+   "ClarificationPayload": {
+    "properties": {
+     "missing_fields": {
+      "items": {
+       "$ref": "#/components/schemas/MissingField"
+      },
+      "type": "array",
+      "title": "Missing Fields"
+     },
+     "ambiguous_fields": {
+      "items": {
+       "$ref": "#/components/schemas/AmbiguousField"
+      },
+      "type": "array",
+      "title": "Ambiguous Fields"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/ClarificationOption"
+      },
+      "type": "array",
+      "title": "Options"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ],
+    "title": "ClarificationPayload"
+   },
+   "Companion": {
+    "type": "string",
+    "enum": [
+     "solo",
+     "couple",
+     "friend",
+     "parent",
+     "child",
+     "pet"
+    ],
+    "title": "Companion"
+   },
+   "CompareCriteria": {
+    "type": "string",
+    "enum": [
+     "time",
+     "travel_time",
+     "overall"
+    ],
+    "title": "CompareCriteria"
+   },
+   "ComparePayload": {
+    "properties": {
+     "targets": {
+      "anyOf": [
+       {
+        "type": "string",
+        "const": "all"
+       },
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       }
+      ],
+      "title": "Targets"
+     },
+     "criteria": {
+      "$ref": "#/components/schemas/CompareCriteria"
+     }
+    },
+    "type": "object",
+    "required": [
+     "targets",
+     "criteria"
+    ],
+    "title": "ComparePayload"
+   },
+   "ComparisonItem": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "place_name": {
+      "type": "string",
+      "title": "Place Name"
+     },
+     "rank": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Rank"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km"
+     },
+     "remaining_minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remaining Minutes"
+     },
+     "environment_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Environment Type"
+     },
+     "latitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latitude"
+     },
+     "longitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Longitude"
+     },
+     "travel_distance_km": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Distance Km"
+     },
+     "travel_walking_minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Walking Minutes"
+     },
+     "travel_driving_minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Driving Minutes"
+     },
+     "travel_transit_minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Transit Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "place_name",
+     "rank"
+    ],
+    "title": "ComparisonItem"
+   },
+   "ComparisonResult": {
+    "properties": {
+     "criteria": {
+      "$ref": "#/components/schemas/CompareCriteria"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ComparisonItem"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "criteria",
+     "items"
+    ],
+    "title": "ComparisonResult"
+   },
+   "ConcentrationForecastBar": {
+    "properties": {
+     "forecast_date": {
+      "type": "string",
+      "title": "Forecast Date"
+     },
+     "concentration_rate": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Concentration Rate"
+     },
+     "concentration_level": {
+      "type": "string",
+      "title": "Concentration Level"
+     },
+     "concentration_label": {
+      "type": "string",
+      "title": "Concentration Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "forecast_date",
+     "concentration_rate",
+     "concentration_level",
+     "concentration_label"
+    ],
+    "title": "ConcentrationForecastBar"
+   },
+   "ConcentrationIntent": {
+    "type": "string",
+    "enum": [
+     "AVOID",
+     "SEEK",
+     "IGNORE"
+    ],
+    "title": "ConcentrationIntent"
+   },
+   "ConversationTurn": {
+    "properties": {
+     "user_input": {
+      "type": "string",
+      "title": "User Input"
+     },
+     "assistant_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assistant Message"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "question_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Question Type"
+     },
+     "place_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Place Names"
+     },
+     "offered_action": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offered Action"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_input"
+    ],
+    "title": "ConversationTurn"
+   },
+   "DeleteAccountResponse": {
+    "properties": {
+     "deleted_sessions": {
+      "type": "integer",
+      "title": "Deleted Sessions",
+      "default": 0
+     },
+     "deleted_schedules": {
+      "type": "integer",
+      "title": "Deleted Schedules",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "title": "DeleteAccountResponse"
+   },
+   "DeleteScheduleResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "deleted": {
+      "type": "boolean",
+      "title": "Deleted"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "deleted"
+    ],
+    "title": "DeleteScheduleResponse"
+   },
+   "DeleteSessionResponse": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "deleted": {
+      "type": "boolean",
+      "title": "Deleted"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "deleted"
+    ],
+    "title": "DeleteSessionResponse"
+   },
+   "DislikeFeedbackItem": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "user_input": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Input"
+     },
+     "assistant_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assistant Message"
+     },
+     "reason_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "intent_mismatch",
+         "clarification_unhelpful",
+         "context_not_preserved",
+         "location_misunderstood",
+         "conditions_not_applied",
+         "recommendation_not_suitable",
+         "other"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason Code"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
+     },
+     "scoring_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scoring Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "run_id",
+     "recorded_at"
+    ],
+    "title": "DislikeFeedbackItem"
+   },
+   "DislikeFeedbackResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DislikeFeedbackItem"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "DislikeFeedbackResponse"
+   },
+   "Environment": {
+    "type": "string",
+    "enum": [
+     "indoor",
+     "outdoor",
+     "any"
+    ],
+    "title": "Environment"
+   },
+   "FeedbackStatsResponse": {
+    "properties": {
+     "since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "rating_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Rating Counts"
+     },
+     "reason_code_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Reason Code Counts"
+     },
+     "top_intents": {
+      "items": {
+       "$ref": "#/components/schemas/IntentCount"
+      },
+      "type": "array",
+      "title": "Top Intents"
+     },
+     "other_intent_count": {
+      "type": "integer",
+      "title": "Other Intent Count"
+     },
+     "missing_intent_count": {
+      "type": "integer",
+      "title": "Missing Intent Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "since",
+     "until",
+     "total",
+     "rating_counts",
+     "reason_code_counts",
+     "top_intents",
+     "other_intent_count",
+     "missing_intent_count"
+    ],
+    "title": "FeedbackStatsResponse"
+   },
+   "GeneralPayload": {
+    "properties": {
+     "topic": {
+      "$ref": "#/components/schemas/GeneralTopic"
+     },
+     "original_question": {
+      "type": "string",
+      "title": "Original Question"
+     },
+     "situation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SituationKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "topic",
+     "original_question"
+    ],
+    "title": "GeneralPayload"
+   },
+   "GeneralTopic": {
+    "type": "string",
+    "enum": [
+     "service_identity",
+     "travel_tip",
+     "season_info",
+     "area_info",
+     "place_knowledge",
+     "planning_tip",
+     "food_culture",
+     "transport_info"
+    ],
+    "title": "GeneralTopic"
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "HealthResponse"
+   },
+   "IgnoredOperation": {
+    "properties": {
+     "operation": {
+      "$ref": "#/components/schemas/Operation"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "operation",
+     "reason"
+    ],
+    "title": "IgnoredOperation"
+   },
+   "InfoPayload": {
+    "properties": {
+     "place_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Name"
+     },
+     "place_context": {
+      "$ref": "#/components/schemas/PlaceContext"
+     },
+     "question_type": {
+      "$ref": "#/components/schemas/QuestionType"
+     },
+     "specific_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Specific Question"
+     },
+     "visit_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Visit Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_context",
+     "question_type"
+    ],
+    "title": "InfoPayload"
+   },
+   "InfoPlaceCard": {
+    "properties": {
+     "question_type": {
+      "$ref": "#/components/schemas/QuestionType"
+     },
+     "answer_fields": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Answer Fields"
+     },
+     "place_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Id"
+     },
+     "place_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Name"
+     },
+     "latitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latitude"
+     },
+     "longitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Longitude"
+     },
+     "thumbnail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thumbnail Url"
+     },
+     "photos": {
+      "items": {
+       "$ref": "#/components/schemas/PlacePhotoItem"
+      },
+      "type": "array",
+      "title": "Photos"
+     },
+     "overview": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Overview"
+     },
+     "operating_hours": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Operating Hours"
+     },
+     "rest_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rest Date"
+     },
+     "parking": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parking"
+     },
+     "parking_fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parking Fee"
+     },
+     "fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee"
+     },
+     "baby_carriage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Baby Carriage"
+     },
+     "pet": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pet"
+     },
+     "credit_card": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credit Card"
+     },
+     "restroom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Restroom"
+     },
+     "homepage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Homepage"
+     },
+     "accessible_restroom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accessible Restroom"
+     },
+     "accessible_parking": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accessible Parking"
+     },
+     "elevator": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Elevator"
+     },
+     "visual_guide": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Visual Guide"
+     },
+     "wheelchair_rental": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wheelchair Rental"
+     },
+     "nursing_room": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nursing Room"
+     },
+     "seating": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seating"
+     },
+     "stroller_rental": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stroller Rental"
+     },
+     "guide_dog": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guide Dog"
+     },
+     "preference_insights": {
+      "items": {
+       "$ref": "#/components/schemas/PlacePreferenceInsight"
+      },
+      "type": "array",
+      "title": "Preference Insights"
+     },
+     "review_sources": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewSource"
+      },
+      "type": "array",
+      "title": "Review Sources"
+     },
+     "population_current_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Current Level"
+     },
+     "population_current_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Current Message"
+     },
+     "population_observed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Observed At"
+     },
+     "population_peak_forecast_summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Peak Forecast Summary"
+     },
+     "population_forecasts": {
+      "items": {
+       "$ref": "#/components/schemas/PopulationForecastBar"
+      },
+      "type": "array",
+      "title": "Population Forecasts"
+     },
+     "concentration_forecasts": {
+      "items": {
+       "$ref": "#/components/schemas/ConcentrationForecastBar"
+      },
+      "type": "array",
+      "title": "Concentration Forecasts"
+     },
+     "realtime_area_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Realtime Area Name"
+     },
+     "realtime_observed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Realtime Observed At"
+     },
+     "realtime_source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Realtime Source Url"
+     },
+     "realtime_map_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Realtime Map Url"
+     },
+     "realtime_detail_items": {
+      "items": {
+       "$ref": "#/components/schemas/RealtimeInfoDetailItem"
+      },
+      "type": "array",
+      "title": "Realtime Detail Items"
+     },
+     "seoul_realtime_summary": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SeoulRealtimeSummary"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "road_incident_counts": {
+      "items": {
+       "$ref": "#/components/schemas/RoadIncidentCategoryCount"
+      },
+      "type": "array",
+      "title": "Road Incident Counts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question_type"
+    ],
+    "title": "InfoPlaceCard"
+   },
+   "Intent": {
+    "type": "string",
+    "enum": [
+     "RECOMMEND",
+     "SCHEDULE",
+     "INFO",
+     "MODIFY",
+     "COMPARE",
+     "GENERAL",
+     "OUT_OF_SCOPE"
+    ],
+    "title": "Intent"
+   },
+   "IntentCount": {
+    "properties": {
+     "intent": {
+      "type": "string",
+      "title": "Intent"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "intent",
+     "count"
+    ],
+    "title": "IntentCount"
+   },
+   "InteractionMode": {
+    "type": "string",
+    "enum": [
+     "direct_request",
+     "situational"
+    ],
+    "title": "InteractionMode"
+   },
+   "LLMCallMetadata": {
+    "properties": {
+     "operation": {
+      "type": "string",
+      "title": "Operation"
+     },
+     "attempted_models": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Attempted Models"
+     },
+     "served_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Served Model"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     },
+     "input_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input Tokens"
+     },
+     "output_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Tokens"
+     },
+     "thoughts_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thoughts Tokens"
+     },
+     "cached_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cached Tokens"
+     },
+     "total_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Tokens"
+     },
+     "retry_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retry Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "operation",
+     "attempted_models"
+    ],
+    "title": "LLMCallMetadata"
+   },
+   "LLMExecutionMetadata": {
+    "properties": {
+     "calls": {
+      "items": {
+       "$ref": "#/components/schemas/LLMCallMetadata"
+      },
+      "type": "array",
+      "title": "Calls"
+     }
+    },
+    "type": "object",
+    "title": "LLMExecutionMetadata"
+   },
+   "LLMOutput": {
+    "properties": {
+     "intent": {
+      "$ref": "#/components/schemas/Intent"
+     },
+     "status": {
+      "$ref": "#/components/schemas/OutputStatus"
+     },
+     "interaction_mode": {
+      "$ref": "#/components/schemas/InteractionMode",
+      "default": "direct_request"
+     },
+     "recommend": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RecommendPayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "info": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InfoPayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "modify": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModifyPayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "compare": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ComparePayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "general": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GeneralPayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "out_of_scope": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OutOfScopePayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "clarification": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClarificationPayload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "intent",
+     "status"
+    ],
+    "title": "LLMOutput"
+   },
+   "LocationDebug": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "query",
+       "device_gps",
+       "search_center",
+       "travel_origin_override"
+      ],
+      "title": "Source"
+     },
+     "latitude": {
+      "type": "number",
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source",
+     "latitude",
+     "longitude"
+    ],
+    "title": "LocationDebug"
+   },
+   "MissingField": {
+    "properties": {
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "field",
+     "reason"
+    ],
+    "title": "MissingField"
+   },
+   "ModifyPayload": {
+    "properties": {
+     "modify_type": {
+      "$ref": "#/components/schemas/ModifyType"
+     },
+     "condition_changes": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserConditions"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "changed_fields": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Changed Fields"
+     },
+     "target_indices": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Target Indices"
+     }
+    },
+    "type": "object",
+    "required": [
+     "modify_type"
+    ],
+    "title": "ModifyPayload"
+   },
+   "ModifyType": {
+    "type": "string",
+    "enum": [
+     "REJECT_ALL",
+     "REJECT_SPECIFIC",
+     "CHANGE_CONDITION"
+    ],
+    "title": "ModifyType"
+   },
+   "Operation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "title": "Op"
+     },
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "op",
+     "field"
+    ],
+    "title": "Operation"
+   },
+   "OutOfScopeCategory": {
+    "type": "string",
+    "enum": [
+     "harmful",
+     "unrelated",
+     "role_request",
+     "prompt_injection"
+    ],
+    "title": "OutOfScopeCategory"
+   },
+   "OutOfScopePayload": {
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/OutOfScopeCategory"
+     },
+     "severity": {
+      "$ref": "#/components/schemas/Severity"
+     }
+    },
+    "type": "object",
+    "required": [
+     "category",
+     "severity"
+    ],
+    "title": "OutOfScopePayload"
+   },
+   "OutputStatus": {
+    "type": "string",
+    "enum": [
+     "complete",
+     "needs_clarification"
+    ],
+    "title": "OutputStatus"
+   },
+   "PastRecommendation": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "rank": {
+      "type": "integer",
+      "title": "Rank"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km"
+     },
+     "environment_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Environment Type"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "shown_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Shown At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "run_id",
+     "name",
+     "rank",
+     "shown_at"
+    ],
+    "title": "PastRecommendation"
+   },
+   "PendingInfoContext": {
+    "properties": {
+     "question_type": {
+      "type": "string",
+      "title": "Question Type"
+     },
+     "place_context": {
+      "type": "string",
+      "title": "Place Context"
+     },
+     "specific_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Specific Question"
+     },
+     "visit_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Visit Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question_type",
+     "place_context"
+    ],
+    "title": "PendingInfoContext"
+   },
+   "PhotoSimilarPlace": {
+    "properties": {
+     "content_id": {
+      "type": "string",
+      "title": "Content Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "similarity": {
+      "type": "number",
+      "title": "Similarity"
+     },
+     "photo_count": {
+      "type": "integer",
+      "title": "Photo Count"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "content_id",
+     "title",
+     "similarity",
+     "photo_count"
+    ],
+    "title": "PhotoSimilarPlace"
+   },
+   "PhotoSimilarPlacesResponse": {
+    "properties": {
+     "places": {
+      "items": {
+       "$ref": "#/components/schemas/PhotoSimilarPlace"
+      },
+      "type": "array",
+      "title": "Places"
+     },
+     "center_name": {
+      "type": "string",
+      "title": "Center Name"
+     },
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "candidate_count": {
+      "type": "integer",
+      "title": "Candidate Count"
+     },
+     "truncated_count": {
+      "type": "integer",
+      "title": "Truncated Count",
+      "default": 0
+     },
+     "elapsed_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Elapsed Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "places",
+     "center_name",
+     "session_id",
+     "candidate_count",
+     "elapsed_ms"
+    ],
+    "title": "PhotoSimilarPlacesResponse"
+   },
+   "PlaceContext": {
+    "type": "string",
+    "enum": [
+     "explicit",
+     "from_recommendation",
+     "from_conversation"
+    ],
+    "title": "PlaceContext"
+   },
+   "PlacePhotoItem": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "image_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "title": "PlacePhotoItem"
+   },
+   "PlacePreferenceInsight": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "mention_count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Mention Count"
+     },
+     "positive_document_count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Positive Document Count"
+     },
+     "negative_document_count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Negative Document Count"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/PreferenceEvidenceQuote"
+      },
+      "type": "array",
+      "title": "Evidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "label",
+     "mention_count",
+     "positive_document_count",
+     "negative_document_count"
+    ],
+    "title": "PlacePreferenceInsight"
+   },
+   "PlaceReasonRequest": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Place Id"
+     },
+     "place_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Place Name"
+     },
+     "category_label": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "place_name"
+    ],
+    "title": "PlaceReasonRequest"
+   },
+   "PlaceReasonResponse": {
+    "properties": {
+     "ai_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Reason"
+     }
+    },
+    "type": "object",
+    "title": "PlaceReasonResponse"
+   },
+   "PlaceSearchCandidate": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "road_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Road Address"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "latitude": {
+      "type": "number",
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "latitude",
+     "longitude"
+    ],
+    "title": "PlaceSearchCandidate"
+   },
+   "PlaceSearchResponse": {
+    "properties": {
+     "places": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceSearchCandidate"
+      },
+      "type": "array",
+      "title": "Places"
+     },
+     "outside_service_area_count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Outside Service Area Count",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "places"
+    ],
+    "title": "PlaceSearchResponse"
+   },
+   "PlaceTag": {
+    "type": "string",
+    "enum": [
+     "공원",
+     "궁궐",
+     "산",
+     "해변",
+     "호수",
+     "계곡",
+     "전망대",
+     "테마파크",
+     "동물원",
+     "수목원",
+     "사찰",
+     "성곽",
+     "마을",
+     "둘레길",
+     "전통체험",
+     "공예체험",
+     "웰니스",
+     "박물관",
+     "미술관",
+     "도서관",
+     "공연장",
+     "과학관",
+     "전시관",
+     "축제",
+     "전시회",
+     "공연",
+     "콘서트",
+     "시장",
+     "쇼핑몰",
+     "면세점",
+     "백화점",
+     "한식",
+     "일식",
+     "중식",
+     "양식",
+     "카페",
+     "찻집",
+     "주점",
+     "분식"
+    ],
+    "title": "PlaceTag"
+   },
+   "PlaceType": {
+    "type": "string",
+    "enum": [
+     "attraction",
+     "cultural_facility",
+     "festival",
+     "leisure",
+     "shopping",
+     "restaurant"
+    ],
+    "title": "PlaceType"
+   },
+   "PopulationForecastBar": {
+    "properties": {
+     "forecast_at": {
+      "type": "string",
+      "title": "Forecast At"
+     },
+     "congestion_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Congestion Level"
+     },
+     "population_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Min"
+     },
+     "population_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Max"
+     }
+    },
+    "type": "object",
+    "required": [
+     "forecast_at"
+    ],
+    "title": "PopulationForecastBar"
+   },
+   "PreferenceEvidenceQuote": {
+    "properties": {
+     "polarity": {
+      "type": "string",
+      "title": "Polarity"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "source_type": {
+      "type": "string",
+      "title": "Source Type"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "polarity",
+     "text",
+     "source_type"
+    ],
+    "title": "PreferenceEvidenceQuote"
+   },
+   "PreferenceTagSummary": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "mention_count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Mention Count"
+     },
+     "is_query_match": {
+      "type": "boolean",
+      "title": "Is Query Match",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "label",
+     "mention_count"
+    ],
+    "title": "PreferenceTagSummary"
+   },
+   "QuestionType": {
+    "type": "string",
+    "enum": [
+     "operating_hours",
+     "fee",
+     "parking",
+     "facility",
+     "event",
+     "location_info",
+     "general_info",
+     "review_opinion",
+     "concentration",
+     "realtime_commercial",
+     "realtime_parking",
+     "realtime_public_parking",
+     "realtime_subway",
+     "realtime_bus",
+     "realtime_event",
+     "realtime_traffic",
+     "public_toilet"
+    ],
+    "title": "QuestionType"
+   },
+   "RealtimeInfoDetailItem": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "subtitle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subtitle"
+     },
+     "details": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Details"
+     },
+     "thumbnail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thumbnail Url"
+     },
+     "external_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Url"
+     },
+     "latitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latitude"
+     },
+     "longitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "RealtimeInfoDetailItem"
+   },
+   "RecommendPayload": {
+    "properties": {
+     "conditions": {
+      "$ref": "#/components/schemas/UserConditions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conditions"
+    ],
+    "title": "RecommendPayload"
+   },
+   "RecommendationItem": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "category_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Label"
+     },
+     "distance_km": {
+      "type": "number",
+      "title": "Distance Km"
+     },
+     "remaining_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remaining Minutes"
+     },
+     "operating_hours_display": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Operating Hours Display"
+     },
+     "travel_distance_m": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Distance M"
+     },
+     "travel_duration_seconds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Duration Seconds"
+     },
+     "travel_mode": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TravelMode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "environment_type": {
+      "type": "string",
+      "title": "Environment Type"
+     },
+     "recommendation_reason": {
+      "type": "string",
+      "title": "Recommendation Reason"
+     },
+     "explanations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Explanations"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score"
+     },
+     "feature_scores": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Feature Scores"
+     },
+     "weights_used": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Weights Used"
+     },
+     "taste_evidence": {
+      "items": {
+       "$ref": "#/components/schemas/TasteEvidenceQuote"
+      },
+      "type": "array",
+      "title": "Taste Evidence"
+     },
+     "preference_tags": {
+      "items": {
+       "$ref": "#/components/schemas/PreferenceTagSummary"
+      },
+      "type": "array",
+      "title": "Preference Tags"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "image_url_fallback": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url Fallback"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "name",
+     "category",
+     "distance_km",
+     "remaining_minutes",
+     "environment_type",
+     "recommendation_reason",
+     "explanations",
+     "warnings",
+     "score",
+     "feature_scores",
+     "weights_used"
+    ],
+    "title": "RecommendationItem"
+   },
+   "RecommendationPlaceDetailRequest": {
+    "properties": {
+     "place_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Id"
+     },
+     "place_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Place Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_name"
+    ],
+    "title": "RecommendationPlaceDetailRequest"
+   },
+   "RecommendationPlaceDetailResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "success",
+       "no_data",
+       "unavailable"
+      ],
+      "title": "Status"
+     },
+     "requested_place_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested Place Id"
+     },
+     "place_card": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InfoPlaceCard"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "RecommendationPlaceDetailResponse"
+   },
+   "RecommendationResponse": {
+    "properties": {
+     "recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/RecommendationItem"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     },
+     "unverified_recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/RecommendationItem"
+      },
+      "type": "array",
+      "title": "Unverified Recommendations"
+     },
+     "travel_origin_toggle": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TravelOriginToggle"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "elapsed_ms": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Elapsed Ms",
+      "description": "추천 파이프라인 시작부터 응답 조립 완료까지의 총 처리시간(ms)"
+     },
+     "excluded_all_closed": {
+      "type": "boolean",
+      "title": "Excluded All Closed",
+      "default": false
+     },
+     "excluded_closed_place_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Excluded Closed Place Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recommendations",
+     "unverified_recommendations",
+     "elapsed_ms"
+    ],
+    "title": "RecommendationResponse"
+   },
+   "RecommendedItem": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "rank": {
+      "type": "integer",
+      "title": "Rank"
+     },
+     "shown_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Shown At"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "latitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latitude"
+     },
+     "longitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Longitude"
+     },
+     "estimated_arrival": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimated Arrival"
+     },
+     "estimated_duration_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimated Duration Min"
+     },
+     "travel_to_next_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel To Next Min"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km"
+     },
+     "remaining_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remaining Minutes"
+     },
+     "environment_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Environment Type"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "run_id",
+     "rank"
+    ],
+    "title": "RecommendedItem"
+   },
+   "RecordFeedbackRequest": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "rating": {
+      "type": "string",
+      "enum": [
+       "like",
+       "dislike"
+      ],
+      "title": "Rating"
+     },
+     "user_input": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Input"
+     },
+     "assistant_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assistant Message"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "reason_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "intent_mismatch",
+         "clarification_unhelpful",
+         "context_not_preserved",
+         "location_misunderstood",
+         "conditions_not_applied",
+         "recommendation_not_suitable",
+         "other"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason Code"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "run_id",
+     "rating"
+    ],
+    "title": "RecordFeedbackRequest"
+   },
+   "RecordFeedbackResponse": {
+    "properties": {
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recorded_at"
+    ],
+    "title": "RecordFeedbackResponse"
+   },
+   "RenameScheduleRequest": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "RenameScheduleRequest"
+   },
+   "RenameSessionRequest": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "RenameSessionRequest"
+   },
+   "ReplaceFavoritesRequest": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/UserFavorite"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "title": "ReplaceFavoritesRequest"
+   },
+   "ReplacePreferencesRequest": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/UserPreference"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "title": "ReplacePreferencesRequest"
+   },
+   "ReviewSource": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "source_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Type"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "ReviewSource"
+   },
+   "RoadIncidentCategoryCount": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "count"
+    ],
+    "title": "RoadIncidentCategoryCount"
+   },
+   "SavePlaceRequest": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Place Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id"
+    ],
+    "title": "SavePlaceRequest"
+   },
+   "SaveScheduleRequest": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "payload"
+    ],
+    "title": "SaveScheduleRequest"
+   },
+   "SavedPlaceItem": {
+    "properties": {
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "saved_from_run_id": {
+      "type": "string",
+      "title": "Saved From Run Id"
+     },
+     "saved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Saved At"
+     },
+     "latitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latitude"
+     },
+     "longitude": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_id",
+     "name",
+     "saved_from_run_id"
+    ],
+    "title": "SavedPlaceItem"
+   },
+   "SavedPlacesResponse": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SavedPlaceItem"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "changed": {
+      "type": "boolean",
+      "title": "Changed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "changed"
+    ],
+    "title": "SavedPlacesResponse"
+   },
+   "SavedScheduleDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SavedScheduleDetail"
+   },
+   "SavedScheduleSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SavedScheduleSummary"
+   },
+   "SavedSchedulesResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SavedScheduleSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "title": "SavedSchedulesResponse"
+   },
+   "ScheduleBudgetStatus": {
+    "type": "string",
+    "enum": [
+     "within",
+     "over",
+     "under"
+    ],
+    "title": "ScheduleBudgetStatus"
+   },
+   "ScheduleItem": {
+    "properties": {
+     "order": {
+      "type": "integer",
+      "title": "Order"
+     },
+     "place_id": {
+      "type": "string",
+      "title": "Place Id"
+     },
+     "place_name": {
+      "type": "string",
+      "title": "Place Name"
+     },
+     "estimated_arrival": {
+      "type": "string",
+      "title": "Estimated Arrival"
+     },
+     "estimated_duration_min": {
+      "type": "integer",
+      "title": "Estimated Duration Min"
+     },
+     "travel_to_next_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel To Next Min"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "image_url_fallback": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url Fallback"
+     },
+     "cluster_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cluster Id"
+     },
+     "travel_to_next_mode": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TravelMode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "travel_to_next_measured": {
+      "type": "boolean",
+      "title": "Travel To Next Measured",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "order",
+     "place_id",
+     "place_name",
+     "estimated_arrival",
+     "estimated_duration_min",
+     "travel_to_next_min",
+     "reason"
+    ],
+    "title": "ScheduleItem"
+   },
+   "ScheduleResult": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ScheduleItem"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total_duration_min": {
+      "type": "integer",
+      "title": "Total Duration Min"
+     },
+     "route_summary": {
+      "type": "string",
+      "title": "Route Summary"
+     },
+     "basis_note": {
+      "type": "string",
+      "title": "Basis Note"
+     },
+     "omitted_saved_place_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Omitted Saved Place Names"
+     },
+     "absent_saved_place_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Absent Saved Place Names"
+     },
+     "closed_saved_place_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Closed Saved Place Names"
+     },
+     "over_capacity_place_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Over Capacity Place Names"
+     },
+     "added_place_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Added Place Names"
+     },
+     "item_capacity": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Capacity"
+     },
+     "time_budget_status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScheduleBudgetStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "elapsed_ms": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Elapsed Ms",
+      "description": "일정 편성 파이프라인 시작부터 응답 조립 완료까지의 총 처리시간(ms)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total_duration_min",
+     "route_summary",
+     "basis_note",
+     "elapsed_ms"
+    ],
+    "title": "ScheduleResult"
+   },
+   "SeoulRealtimePaymentCategory": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "activity_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activity Level"
+     },
+     "payment_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Count"
+     },
+     "payment_amount_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Amount Min"
+     },
+     "payment_amount_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Amount Max"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label"
+    ],
+    "title": "SeoulRealtimePaymentCategory"
+   },
+   "SeoulRealtimeSummary": {
+    "properties": {
+     "population_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Min"
+     },
+     "population_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Population Max"
+     },
+     "peak_forecast_hour_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Peak Forecast Hour Label"
+     },
+     "peak_forecast_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Peak Forecast Level"
+     },
+     "top_age_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top Age Label"
+     },
+     "top_age_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top Age Rate"
+     },
+     "commercial_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commercial Level"
+     },
+     "commercial_observed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commercial Observed At"
+     },
+     "payment_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Count"
+     },
+     "payment_amount_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Amount Min"
+     },
+     "payment_amount_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Amount Max"
+     },
+     "top_payment_categories": {
+      "items": {
+       "$ref": "#/components/schemas/SeoulRealtimePaymentCategory"
+      },
+      "type": "array",
+      "title": "Top Payment Categories"
+     }
+    },
+    "type": "object",
+    "title": "SeoulRealtimeSummary"
+   },
+   "SessionContextResponse": {
+    "properties": {
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "session_exists": {
+      "type": "boolean",
+      "title": "Session Exists"
+     },
+     "has_recommendation": {
+      "type": "boolean",
+      "title": "Has Recommendation"
+     },
+     "recommended_count": {
+      "type": "integer",
+      "title": "Recommended Count"
+     },
+     "shown_place_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Shown Place Ids"
+     },
+     "shown_recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/RecommendedItem"
+      },
+      "type": "array",
+      "title": "Shown Recommendations"
+     },
+     "excluded_place_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Excluded Place Ids"
+     },
+     "last_recommended_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Recommended Run Id"
+     },
+     "last_intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Intent"
+     },
+     "pending_clarification": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pending Clarification"
+     },
+     "pending_info_context": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PendingInfoContext"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ignore_operating_hours_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ignore Operating Hours Until"
+     },
+     "recent_turns": {
+      "items": {
+       "$ref": "#/components/schemas/ConversationTurn"
+      },
+      "type": "array",
+      "title": "Recent Turns"
+     },
+     "situation_state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SituationState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "saved_places": {
+      "items": {
+       "$ref": "#/components/schemas/SavedPlaceItem"
+      },
+      "type": "array",
+      "title": "Saved Places"
+     },
+     "user_conditions": {
+      "$ref": "#/components/schemas/SessionUserConditions"
+     },
+     "api_context": {
+      "$ref": "#/components/schemas/ApiContextView"
+     },
+     "condition_version": {
+      "type": "integer",
+      "title": "Condition Version",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "session_exists",
+     "has_recommendation",
+     "recommended_count"
+    ],
+    "title": "SessionContextResponse"
+   },
+   "SessionMessage": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "user_input": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Input"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id"
+    ],
+    "title": "SessionMessage"
+   },
+   "Severity": {
+    "type": "string",
+    "enum": [
+     "high",
+     "medium",
+     "low"
+    ],
+    "title": "Severity"
+   },
+   "SituationKind": {
+    "type": "string",
+    "enum": [
+     "fatigue",
+     "bad_weather",
+     "closed_or_crowded",
+     "companion_difficulty",
+     "vague"
+    ],
+    "title": "SituationKind"
+   },
+   "SituationState": {
+    "properties": {
+     "current_situation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Situation"
+     },
+     "recent_constraints": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Recent Constraints"
+     },
+     "rejected_actions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Rejected Actions"
+     },
+     "pending_offer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pending Offer"
+     }
+    },
+    "type": "object",
+    "title": "SituationState"
+   },
+   "StaleAreaProbeDebug": {
+    "properties": {
+     "probed_area_name": {
+      "type": "string",
+      "title": "Probed Area Name"
+     },
+     "probed_area_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Probed Area Code"
+     },
+     "matched_area_name": {
+      "type": "string",
+      "title": "Matched Area Name"
+     },
+     "matched_area_distance_km": {
+      "type": "number",
+      "title": "Matched Area Distance Km"
+     }
+    },
+    "type": "object",
+    "required": [
+     "probed_area_name",
+     "matched_area_name",
+     "matched_area_distance_km"
+    ],
+    "title": "StaleAreaProbeDebug"
+   },
+   "StateApplyResponse": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "session_created": {
+      "type": "boolean",
+      "title": "Session Created"
+     },
+     "user_conditions": {
+      "$ref": "#/components/schemas/SessionUserConditions"
+     },
+     "api_context": {
+      "$ref": "#/components/schemas/ApiContextView"
+     },
+     "condition_version": {
+      "type": "integer",
+      "title": "Condition Version"
+     },
+     "condition_changed": {
+      "type": "boolean",
+      "title": "Condition Changed"
+     },
+     "applied_operations": {
+      "items": {
+       "$ref": "#/components/schemas/AppliedOperation"
+      },
+      "type": "array",
+      "title": "Applied Operations"
+     },
+     "ignored_operations": {
+      "items": {
+       "$ref": "#/components/schemas/IgnoredOperation"
+      },
+      "type": "array",
+      "title": "Ignored Operations"
+     },
+     "excluded_place_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Excluded Place Ids"
+     },
+     "reset_applied": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reset Applied"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "run_id",
+     "session_created",
+     "user_conditions",
+     "api_context",
+     "condition_version",
+     "condition_changed"
+    ],
+    "title": "StateApplyResponse"
+   },
+   "StatedWeather": {
+    "type": "string",
+    "enum": [
+     "rain",
+     "snow",
+     "hot",
+     "cold",
+     "good"
+    ],
+    "title": "StatedWeather"
+   },
+   "TasteEvidenceQuote": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "similarity": {
+      "type": "number",
+      "title": "Similarity"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "similarity"
+    ],
+    "title": "TasteEvidenceQuote"
+   },
+   "ToolContextItemDebug": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "fetched": {
+      "type": "boolean",
+      "title": "Fetched"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "error_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Code"
+     },
+     "warning_codes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warning Codes"
+     },
+     "item_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "fetched"
+    ],
+    "title": "ToolContextItemDebug"
+   },
+   "ToolExecutionDebug": {
+    "properties": {
+     "operation": {
+      "type": "string",
+      "enum": [
+       "context_fetch",
+       "info_concentration",
+       "info_realtime_commercial",
+       "info_realtime_population",
+       "info_realtime_citydata",
+       "candidate_enrichment",
+       "compare_fetch"
+      ],
+      "title": "Operation",
+      "default": "context_fetch"
+     },
+     "request_id": {
+      "type": "string",
+      "title": "Request Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     },
+     "providers": {
+      "items": {
+       "$ref": "#/components/schemas/ToolProviderDebug"
+      },
+      "type": "array",
+      "title": "Providers"
+     },
+     "context_items": {
+      "items": {
+       "$ref": "#/components/schemas/ToolContextItemDebug"
+      },
+      "type": "array",
+      "title": "Context Items"
+     },
+     "rule_versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Rule Versions"
+     },
+     "resolved_location_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved Location Name"
+     },
+     "resolved_location_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved Location Address"
+     },
+     "search_location": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LocationDebug"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "user_location": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LocationDebug"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "route_origin": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LocationDebug"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "error_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Code"
+     },
+     "clarification_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clarification Code"
+     },
+     "is_proxy": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Proxy"
+     },
+     "stale_area_detected": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StaleAreaProbeDebug"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "candidate_status_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Candidate Status Counts"
+     },
+     "candidate_concentration": {
+      "items": {
+       "$ref": "#/components/schemas/CandidateConcentrationDebug"
+      },
+      "type": "array",
+      "title": "Candidate Concentration"
+     }
+    },
+    "type": "object",
+    "required": [
+     "request_id",
+     "status"
+    ],
+    "title": "ToolExecutionDebug"
+   },
+   "ToolProviderDebug": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "retrieved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retrieved At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source",
+     "status"
+    ],
+    "title": "ToolProviderDebug"
+   },
+   "TraceRecentError": {
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "step": {
+      "type": "string",
+      "title": "Step"
+     },
+     "error_type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "run_id",
+     "step",
+     "error_type",
+     "recorded_at"
+    ],
+    "title": "TraceRecentError"
+   },
+   "TraceStatsResponse": {
+    "properties": {
+     "since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "step_stats": {
+      "items": {
+       "$ref": "#/components/schemas/TraceStepStat"
+      },
+      "type": "array",
+      "title": "Step Stats"
+     },
+     "recent_errors": {
+      "items": {
+       "$ref": "#/components/schemas/TraceRecentError"
+      },
+      "type": "array",
+      "title": "Recent Errors"
+     }
+    },
+    "type": "object",
+    "required": [
+     "since",
+     "until",
+     "total",
+     "step_stats",
+     "recent_errors"
+    ],
+    "title": "TraceStatsResponse"
+   },
+   "TraceStepStat": {
+    "properties": {
+     "step": {
+      "type": "string",
+      "title": "Step"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "avg_latency_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Latency Ms"
+     },
+     "max_latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Latency Ms"
+     },
+     "error_count": {
+      "type": "integer",
+      "title": "Error Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "step",
+     "count",
+     "avg_latency_ms",
+     "max_latency_ms",
+     "error_count"
+    ],
+    "title": "TraceStepStat"
+   },
+   "TranscriptionResponse": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Text"
+     },
+     "elapsed_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Elapsed Ms"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "elapsed_ms",
+     "model"
+    ],
+    "title": "TranscriptionResponse"
+   },
+   "Transport": {
+    "type": "string",
+    "enum": [
+     "walk",
+     "public",
+     "car"
+    ],
+    "title": "Transport"
+   },
+   "TravelMode": {
+    "type": "string",
+    "enum": [
+     "walking",
+     "transit",
+     "driving"
+    ],
+    "title": "TravelMode"
+   },
+   "TravelOrigin": {
+    "type": "string",
+    "enum": [
+     "user_location",
+     "search_center"
+    ],
+    "title": "TravelOrigin"
+   },
+   "TravelOriginToggle": {
+    "properties": {
+     "alternative_origin": {
+      "$ref": "#/components/schemas/TravelOrigin"
+     },
+     "alternative_origin_name": {
+      "type": "string",
+      "title": "Alternative Origin Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "alternative_origin",
+     "alternative_origin_name"
+    ],
+    "title": "TravelOriginToggle"
+   },
+   "UserFavorite": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "search_center_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search Center Name"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "UserFavorite"
+   },
+   "UserFavoritesResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/UserFavorite"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "title": "UserFavoritesResponse"
+   },
+   "UserPreference": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "codes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Codes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "source"
+    ],
+    "title": "UserPreference"
+   },
+   "UserPreferencesResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/UserPreference"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "title": "UserPreferencesResponse"
+   },
+   "WeatherIntent": {
+    "type": "string",
+    "enum": [
+     "AVOID",
+     "ENJOY",
+     "NO_MENTION",
+     "IGNORE"
+    ],
+    "title": "WeatherIntent"
+   },
+   "UserConditions": {
+    "properties": {
+     "current_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Location"
+     },
+     "search_center": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search Center"
+     },
+     "place_types": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceType"
+      },
+      "type": "array",
+      "title": "Place Types"
+     },
+     "place_tags": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceTag"
+      },
+      "type": "array",
+      "title": "Place Tags"
+     },
+     "weather": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StatedWeather"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "weather_intent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WeatherIntent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "concentration_intent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ConcentrationIntent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "transport": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Transport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "max_travel_time": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Travel Time",
+      "description": "최대 이동 시간(분)"
+     },
+     "travel_origin": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TravelOrigin"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "time_available": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Available",
+      "description": "활동 가능 시간(분)"
+     },
+     "environment": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Environment"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "companion": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Companion"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "budget": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget"
+     },
+     "exclude_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Exclude Tags"
+     },
+     "special_requirements": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Special Requirements"
+     },
+     "accessibility_needs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Accessibility Needs"
+     },
+     "taste_query": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Taste Query"
+     }
+    },
+    "type": "object",
+    "title": "UserConditions"
+   },
+   "SessionUserConditions": {
+    "properties": {
+     "current_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Location"
+     },
+     "search_center": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search Center"
+     },
+     "place_types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Place Types"
+     },
+     "place_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Place Tags"
+     },
+     "weather": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weather"
+     },
+     "weather_intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weather Intent"
+     },
+     "concentration_intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Concentration Intent"
+     },
+     "transport": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transport"
+     },
+     "max_travel_time": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Travel Time",
+      "description": "최대 이동 시간(분)"
+     },
+     "time_available": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Available",
+      "description": "활동 가능 시간(분)"
+     },
+     "environment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Environment"
+     },
+     "companion": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Companion"
+     },
+     "budget": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget"
+     },
+     "exclude_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Exclude Tags"
+     },
+     "special_requirements": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Special Requirements"
+     },
+     "taste_query": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Taste Query"
+     },
+     "accessibility_needs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Accessibility Needs"
+     },
+     "travel_origin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Travel Origin"
+     }
+    },
+    "type": "object",
+    "title": "UserConditions"
+   }
+  }
+ }
+}

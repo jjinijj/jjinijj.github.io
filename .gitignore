@@ -5,3 +5,5 @@ _site
 vendor
 Gemfile.lock
 .DS_Store
+# 로컬에서만 보는 파일 (내부 표시가 들어 있음)
+*.local.*

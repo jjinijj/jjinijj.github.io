@@ -331,6 +331,10 @@ table {
   th, td { border: 0; border-bottom: 1px solid $line; padding: 9px 12px; vertical-align: top; }
   th { background: $ground; border-bottom: 1px solid darken($line, 8%); font-weight: 600; }
 }
+// 표 칸 안의 긴 코드(제약 조건, 긴 컬럼 이름)는 필요할 때만 줄을 바꿔, 표가 본문 폭을 넘지 않게 한다
+.post-content td code { overflow-wrap: anywhere; }
+// 첫 칸의 코드(컬럼·테이블 이름)는 중간에서 끊지 않는다. 남는 폭은 설명 칸이 줄을 바꿔 맞춘다
+.post-content td:first-child code { overflow-wrap: normal; white-space: nowrap; }
 @include media-query($on-palm) {
   .post-content table { display: block; overflow-x: auto; }
 }

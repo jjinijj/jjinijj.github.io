@@ -55,6 +55,10 @@ projects:
   TripBranch:
     color: "#0072B2"
     description: "취향을 말하면 혼잡도까지 고려해 장소를 추천하는 여행 서비스"
+    files:
+      - title: "TripBranch 기술서 (PDF)"
+        url: "/docs/tripbranch/tripbranch.pdf"
+        description: "프로젝트 전체를 정리한 기술서. 기획 배경, 시스템 설계, 데이터, 추천 규칙, 텍스트·이미지 임베딩, 측정과 실험, 성능 개선을 다루고 팀원 담당 부분도 들어 있다."
   nepnep:
     color: "#009E73"
     description: "회의 중 말을 실시간으로 받아 적고 안건을 정리하는 서비스"
