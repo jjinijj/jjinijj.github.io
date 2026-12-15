@@ -10,12 +10,12 @@ tags: [rule-engine, knowledge, typescript, baking]
 
 ## 오늘의 개발 주제
 
-이번 작업에서는 Ovendo의 Rule을 추가하면서, **지식을 Rule로 변환하는 흐름**을 정리했다.
+이번 작업에서는 Ovendo의 Rule을 추가하면서 **지식을 Rule로 변환하는 흐름**을 정리했다.
 
 이전까지는 이미 정리된 내용을 기반으로 Rule을 만들었다.
-하지만 이번에는 직접 내용을 조사하고, Markdown Note로 정리한 뒤, 실행 가능한 Rule JSON으로 변환하는 과정을 처음부터 경험했다.
+하지만 이번에는 직접 내용을 조사하고 Markdown Note로 정리한 뒤 실행 가능한 Rule JSON으로 변환하는 과정을 처음부터 경험했다.
 
-작업하면서 느낀 점은 명확했다.
+작업하면서 이 점을 분명히 느꼈다.
 
 > 중요한 건 JSON을 만드는 일이 아니라, 어떤 지식을 Rule로 남길지 결정하는 과정이었다.
 
@@ -32,7 +32,7 @@ tags: [rule-engine, knowledge, typescript, baking]
 기존에 있던 `cookie_spread` Rule은 이미 정리된 지식을 바탕으로 만들었다.
 반면 새 Rule은 근거 없이 바로 만들면 나중에 수정 이유를 추적하기 어려울 수 있었다.
 
-그래서 이번부터는 Rule을 바로 만들지 않고, 먼저 지식을 정리한 뒤 Rule로 변환하는 방식으로 진행하기로 했다.
+그래서 이번부터는 Rule을 바로 만들지 않고 먼저 지식을 정리한 뒤 Rule로 변환하는 방식으로 진행하기로 했다.
 
 ---
 
@@ -84,7 +84,7 @@ Answer
 예를 들어 쿠키가 딱딱한 문제와 쿠키가 퍼지지 않는 문제는 함께 나타날 수 있다.
 하지만 두 문제는 같은 원인으로만 설명할 수 없다.
 
-그래서 `cookie_spread`는 퍼짐 문제를 중심으로 유지하고, 식감 관련 문제는 별도의 Rule로 분리하기로 했다.
+그래서 `cookie_spread`는 퍼짐 문제를 중심으로 유지하고 식감 관련 문제는 별도의 Rule로 분리하기로 했다.
 
 ---
 
@@ -123,7 +123,7 @@ Variant: none
 Matched Rule: cookie_texture
 ```
 
-Rule Search는 동작하지만, 질문 분류 단계에서 식감 문제를 충분히 해석하지 못하고 있는 상태다.
+Rule Search는 동작하지만 질문 분류 단계에서 식감 문제를 충분히 해석하지 못하고 있는 상태다.
 
 이 부분은 다음 작업에서 개선할 예정이다.
 
@@ -155,7 +155,7 @@ CLI
 
 이번 작업에서는 Rule을 Registry를 통해 관리하도록 정리했다.
 
-Search는 Rule 파일을 하나씩 직접 읽지 않고, Registry에서 Rule 목록을 받아 쓴다.
+Search는 Rule 파일을 하나씩 직접 읽지 않고 Registry에서 Rule 목록을 받아 쓴다.
 
 이렇게 분리하면 앞으로 Rule이 늘어나도 Search 로직이 특정 Rule에 직접 의존하지 않게 된다.
 
@@ -165,14 +165,14 @@ Search는 Rule 파일을 하나씩 직접 읽지 않고, Registry에서 Rule 목
 
 이번 작업에서 발견한 문제는 classifier와 Rule Search의 역할 차이다.
 
-현재는 `cookie_texture` Rule이 검색 단계에서는 매칭되지만, classifier는 여전히 다음과 같이 출력한다.
+현재는 `cookie_texture` Rule이 검색 단계에서는 매칭되지만 classifier는 여전히 다음과 같이 출력한다.
 
 ```text
 Intent: unknown
 Variant: none
 ```
 
-즉, 시스템은 관련 Rule을 찾을 수 있지만, 질문의 의도와 세부 유형은 아직 제대로 분류하지 못한다.
+즉, 시스템은 관련 Rule을 찾을 수 있지만 질문의 의도와 세부 유형은 아직 제대로 분류하지 못한다.
 
 이 문제를 해결하려면 texture 관련 질문도 이해하도록 classifier를 확장해야 한다.
 
@@ -190,12 +190,12 @@ Matched Rule: cookie_texture
 
 ## 이번 작업에서 배운 점
 
-이번 작업에서 가장 크게 느낀 것은 Rule 자체보다 **지식 관리 방식**이 더 중요하다는 점이었다.
+이번 작업에서는 Rule 자체보다 **지식 관리 방식**이 더 중요하다는 것을 가장 크게 느꼈다.
 
 JSON Rule은 실행을 위한 데이터다.
 반면 Markdown Note는 Rule의 근거를 남기는 기록이다.
 
-둘을 분리하면 Rule을 단순한 설정 파일이 아니라, 근거가 남아 있는 지식으로 관리할 수 있다.
+둘을 분리하면 Rule을 단순한 설정 파일 대신 근거가 남아 있는 지식으로 관리할 수 있다.
 
 정리하면 다음과 같다.
 
@@ -206,7 +206,7 @@ JSON Rule은 실행을 위한 데이터다.
 | Search         | 질문과 관련된 Rule 찾기     |
 | Answer Builder | Rule 기반 답변 구조 만들기   |
 
-Rule이 늘어날수록 중요한 것은 단순히 Rule을 많이 추가하는 것이 아니다.
+Rule이 늘어날수록 Rule을 많이 추가하는 것보다 중요한 것이 있다.
 
 > 왜 이 Rule이 만들어졌는지 설명할 수 있는 구조를 유지하는 것
 

@@ -63,7 +63,7 @@ teamroot@tripbranch.co.kr → genai.teamroot@gmail.com
 **시트 등급 참고**
 - Standard = Pro 대비 1.25배
 - Premium = Pro 대비 6.25배
-- 진은 Pro 한도는 다 쓰고 Max 5x는 남는 편이라, 실사용량은 Pro의 2~3배 정도
+- 진은 Pro 한도는 다 쓰고 Max 5x는 남는 편이라 실사용량은 Pro의 2~3배 정도
 
 ---
 
@@ -116,7 +116,7 @@ teamroot@tripbranch.co.kr → genai.teamroot@gmail.com
 자체 네임서버를 직접 운영할 때 쓰는 기능. 호스트명 + IP 입력란이 나온다. 메일과 무관.
 
 ### ❌ 가비아 무료 웹메일(하이웍스)은 1년치 결제
-과거 자료에는 "무료 웹메일 도메인당 1계정 제공"이라고 나오는데, 실제로는 1년 단위 결제 상품이었다. 한 달만 쓸 거면 부적합.
+과거 자료에는 "무료 웹메일 도메인당 1계정 제공"이라고 나오는데 실제로는 1년 단위 결제 상품이었다. 한 달만 쓸 거면 부적합.
 
 ### ❌ zone이 Active 되기 전엔 Email Routing 활성화 불가
 ```

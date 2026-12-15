@@ -14,13 +14,13 @@ tags: [rule-engine, rule-coverage, metadata, rag, testing, architecture]
 
 이전까지는 Rule Engine v1이 안정적으로 동작하는지, 기존 Rule을 검색하고 답변으로 연결할 수 있는지가 중심이었다.
 
-이번에는 그 구조 위에 실제 Rule을 추가하면서, Rule이 늘어나도 현재 구조가 유지되는지 확인했다.
+이번에는 그 구조 위에 실제 Rule을 추가하면서 Rule이 늘어나도 현재 구조가 유지되는지 확인했다.
 
-핵심 목표는 단순히 Rule 개수를 늘리는 것이 아니었다.
+Rule 개수를 늘리는 것보다 아래 내용이 핵심 목표였다.
 
 > 새로운 Rule을 추가해도 기존 Rule과의 경계가 유지되는지 확인하기
 
-이번 작업은 Rule Engine v1 위에서 Rule Coverage를 확장하고, 다음 구조 정리를 준비하는 단계였다.
+이번 작업은 Rule Engine v1 위에서 Rule Coverage를 확장하고 다음 구조 정리를 준비하는 단계였다.
 
 ---
 
@@ -41,7 +41,7 @@ cookie_spread
 cookie_texture
 ```
 
-따라서 현재 Ovendo의 Cookie Rule은 총 5개다.
+합치면 현재 Ovendo의 Cookie Rule은 총 5개다.
 
 ```text
 cookie_spread
@@ -82,7 +82,7 @@ shape
 → 형태, 윤곽, 둥글기
 ```
 
-쿠키가 납작해지는 문제는 spread와 연결될 수 있지만,
+쿠키가 납작해지는 문제는 spread와 연결될 수 있지만
 쿠키의 형태가 흐트러지거나 모양이 일정하지 않은 문제는 shape로 볼 수 있다.
 
 또 `cookie_cracking`을 추가할 때는 `cookie_texture`와의 경계를 확인했다.
@@ -95,9 +95,9 @@ texture
 → 건조함, 퍽퍽함, 식감
 ```
 
-갈라짐은 표면에서 관찰되는 증상이고, texture는 먹었을 때의 식감 문제에 가깝다.
+갈라짐은 표면에서 관찰되는 증상이고 texture는 먹었을 때의 식감 문제에 가깝다.
 
-이처럼 Rule Coverage를 확장할 때는 단순히 새로운 Rule을 추가하는 것보다, 기존 Rule과의 경계를 유지하는 것이 중요했다.
+이처럼 Rule Coverage를 확장할 때는 단순히 새로운 Rule을 추가하는 것보다 기존 Rule과의 경계를 유지하는 것이 중요했다.
 
 ---
 
@@ -131,9 +131,9 @@ searchDescription
 사용자 질문 → Embedding → Retrieval → Rule 선택
 ```
 
-지금은 RAG를 먼저 붙이는 것보다, Rule을 설명 가능한 단위로 정리해두는 것이 우선이라고 판단했다.
+지금은 RAG를 먼저 붙이는 것보다 Rule을 설명 가능한 단위로 정리해두는 것이 우선이라고 판단했다.
 
-즉, 이번 Metadata 추가는 당장 Retrieval을 구현하기 위한 작업이라기보다, 이후 Rule Index와 RAG 구조로 확장할 수 있도록 Rule의 설명 정보를 정리한 작업이다.
+즉, 이번 Metadata 추가는 당장 Retrieval을 구현하기 위한 작업이라기보다 이후 Rule Index와 RAG 구조로 확장할 수 있도록 Rule의 설명 정보를 정리한 작업이다.
 
 ---
 
@@ -190,7 +190,7 @@ Rule Specification 정리
 Rule Index 설계
 ```
 
-즉, RAG는 지금 바로 붙일 기능이 아니라, Rule이 충분히 쌓이고 검색 기준이 더 복잡해졌을 때 검토할 다음 구조에 가깝다.
+즉, RAG는 지금 바로 붙일 기능이라기보다 Rule이 충분히 쌓이고 검색 기준이 더 복잡해졌을 때 검토할 다음 구조에 가깝다.
 
 ---
 
@@ -210,7 +210,7 @@ Rule Index 설계
 | `cookie_shape`    | 모양, 윤곽       |
 | `cookie_cracking` | 표면 갈라짐       |
 
-Rule Engine v1 자체를 크게 바꾸지 않고도 Rule을 추가할 수 있었고, 테스트를 통해 기존 Rule과의 경계도 확인할 수 있었다.
+Rule Engine v1 자체를 크게 바꾸지 않고도 Rule을 추가할 수 있었고 테스트를 통해 기존 Rule과의 경계도 확인할 수 있었다.
 
 ---
 
@@ -226,9 +226,9 @@ Rule Engine v1 자체를 크게 바꾸지 않고도 Rule을 추가할 수 있었
 | Metadata 필요성      | Rule 자체를 설명하는 정보가 필요     |
 | RAG 적용 시점         | 아직 구현보다 준비 단계가 적절        |
 
-이번 작업에서 가장 중요한 수확은 Rule Engine v1을 고치지 않고도 새 Rule을 추가할 수 있다는 점을 확인한 것이다.
+이번 작업에서는 무엇보다 Rule Engine v1을 고치지 않고도 새 Rule을 추가할 수 있다는 점을 확인했다.
 
-또한 Rule이 늘어날수록 단순한 keyword matching보다, Rule의 역할과 경계를 명확히 관리하는 일이 더 중요해진다는 점도 확인했다.
+또한 Rule이 늘어날수록 단순한 keyword matching보다 Rule의 역할과 경계를 명확히 관리하는 일이 더 중요해진다는 점도 확인했다.
 
 ---
 
@@ -244,11 +244,11 @@ Rule Engine v1 자체를 크게 바꾸지 않고도 Rule을 추가할 수 있었
 3. cookie_doneness Research 및 Boundary 검토
 ```
 
-특히 `cookie_doneness`는 바로 Rule로 만들지 않고, 먼저 Research와 Boundary 검토를 진행할 예정이다.
+특히 `cookie_doneness`는 바로 Rule로 만들지 않고 먼저 Research와 Boundary 검토를 진행할 예정이다.
 
 익음 판단은 색, 식감, 굽기 정도와 연결되기 쉬워 기존 Rule과 경계가 겹칠 수 있기 때문이다.
 
-따라서 다음 Rule을 추가하기 전에는 먼저 다음 질문을 확인해야 한다.
+그래서 다음 Rule을 추가하기 전에는 먼저 다음 질문을 확인해야 한다.
 
 ```text
 doneness는 color와 어떻게 다른가?
@@ -262,7 +262,7 @@ doneness는 baking condition과 어떻게 연결되는가?
 
 이번 작업은 Rule Coverage를 실제로 확장한 첫 단계에 가깝다.
 
-기존 Rule Engine v1 위에 새로운 Rule을 추가했고, 테스트를 통해 기존 Rule과의 경계가 유지되는지 확인했다.
+기존 Rule Engine v1 위에 새로운 Rule을 추가했고 테스트를 통해 기존 Rule과의 경계가 유지되는지 확인했다.
 
 정리하면 다음과 같다.
 
@@ -277,4 +277,4 @@ Ovendo의 방향은 여전히 같다.
 
 > 코드는 일반화하고, 지식은 데이터화한다.
 
-이제는 이 원칙을 유지하면서, 늘어난 Rule을 더 잘 관리할 수 있는 구조를 정리할 차례다.
+이제는 이 원칙을 유지하면서 늘어난 Rule을 더 잘 관리할 수 있는 구조를 정리하려고 한다.

@@ -12,8 +12,7 @@ tags: [rule-engine, typescript, python, porting, rag]
 
 Ovendo Chapter 3에서는 기존에 TypeScript로 구현했던 Rule Engine v1을 Python 기반으로 포팅했다.
 
-이번 작업의 목표는 새로운 기능을 추가하는 것이 아니었다.
-이미 TypeScript에서 검증한 Rule Engine 구조를 Python으로 안정적으로 옮기고, 이후 Embedding, Retriever, RAG, LLM 연동을 실험할 수 있는 기반을 만드는 것이 목적이었다.
+이미 TypeScript에서 검증한 Rule Engine 구조를 Python으로 안정적으로 옮기고 이후 Embedding, Retriever, RAG, LLM 연동을 실험할 수 있는 기반을 만드는 것이 목적이었다.
 
 즉, 이번 작업의 핵심은 기능 확장이 아니라 **동일한 Rule Engine을 Python에서도 재현하는 것**이었다.
 
@@ -23,7 +22,7 @@ Ovendo Chapter 3에서는 기존에 TypeScript로 구현했던 Rule Engine v1을
 
 처음 Rule Engine v1은 TypeScript로 구현했다.
 
-TypeScript로는 Rule 구조를 빠르게 설계하고, JSON 기반 규칙을 검증하고, 질문에 따라 어떤 Rule과 Variant가 선택되는지 확인하기 좋았다.
+TypeScript로는 Rule 구조를 빠르게 설계하고 JSON 기반 규칙을 검증하고 질문에 따라 어떤 Rule과 Variant가 선택되는지 확인하기 좋았다.
 
 TypeScript 구현을 통해 먼저 검증한 흐름은 다음과 같다.
 
@@ -58,7 +57,7 @@ Evaluation
 
 특히 Rule Engine의 결과를 기반으로 Embedding 검색이나 RAG 실험을 이어가려면, Python 쪽에서도 Rule Engine Core가 동작하는 편이 확장하기 쉽다고 판단했다.
 
-그래서 이번 Chapter의 목표는 TypeScript 구현을 버리는 것이 아니라,
+그래서 이번 Chapter의 목표는 TypeScript 구현을 버리지 않고
 TypeScript 구현을 기준으로 삼아 Python에서도 같은 결과를 내는 Rule Engine을 만드는 것이었다.
 
 ---
@@ -68,7 +67,7 @@ TypeScript 구현을 기준으로 삼아 Python에서도 같은 결과를 내는
 이번 포팅에서 가장 중요한 기준은 “개선”보다 “일치”였다.
 
 Python 구현이 TypeScript 구현보다 더 똑똑해지는 것이 목표가 아니었다.
-같은 Rule JSON을 읽고, 같은 입력에 대해 같은 결과를 반환하는 것이 우선이었다.
+같은 Rule JSON을 읽고 같은 입력에 대해 같은 결과를 반환하는 것이 우선이었다.
 
 기준은 다음과 같이 잡았다.
 
@@ -86,7 +85,7 @@ Rule Engine v1의 핵심 원칙도 그대로 유지했다.
 > 코드는 일반화하고, 지식은 데이터화한다.
 
 베이킹 지식은 Python 코드 안에 하드코딩하지 않았다.
-기존 Rule JSON을 그대로 사용하고, Python 코드는 이를 읽고 검증하고 검색하고 결과를 조립하는 역할만 담당하도록 했다.
+기존 Rule JSON을 그대로 사용하고 Python 코드는 이를 읽고 검증하고 검색하고 결과를 조립하는 역할만 담당하도록 했다.
 
 ---
 
@@ -158,7 +157,7 @@ rules/problems/
 
 즉, TypeScript와 Python이 같은 Rule 데이터를 읽는다.
 
-이 구조 덕분에 지식은 여전히 JSON에 남고, 구현 언어가 달라져도 Rule 데이터를 그대로 재사용할 수 있다.
+이 구조 덕분에 지식은 여전히 JSON에 남고 구현 언어가 달라져도 Rule 데이터를 그대로 재사용할 수 있다.
 
 ---
 
@@ -171,7 +170,7 @@ rules/problems/
 첫 번째는 **Rule 등록 순서**였다.
 
 여러 Rule이 동시에 매칭될 때 점수가 같으면 먼저 등록된 Rule이 선택된다.
-따라서 Python에서도 TypeScript와 같은 순서로 Rule을 등록해야 했다.
+그래서 Python에서도 TypeScript와 같은 순서로 Rule을 등록해야 했다.
 
 ```text
 cookie_spread
@@ -183,7 +182,7 @@ cookie_cracking
 
 두 번째는 **검색 대상 제한**이었다.
 
-Rule JSON에는 `searchDescription` 필드가 있지만, 현재 Rule Search는 이 필드를 사용하지 않는다.
+Rule JSON에는 `searchDescription` 필드가 있지만 현재 Rule Search는 이 필드를 사용하지 않는다.
 검색은 `match.keywords`만 기준으로 한다.
 
 만약 Python에서 Rule JSON 전체 문자열을 검색 대상으로 삼으면 TypeScript와 다른 결과가 나올 수 있다.
@@ -222,7 +221,7 @@ followUpQuestions: []
 7. CLI
 ```
 
-각 단계마다 테스트를 추가했고, 이전 단계가 깨지지 않는지 확인했다.
+각 단계마다 테스트를 추가했고 이전 단계가 깨지지 않는지 확인했다.
 
 최종 테스트 결과는 다음과 같다.
 
@@ -253,7 +252,7 @@ python -m ovendo_rule_engine.cli.main --json "쿠키가 안 퍼져요"
 ```
 
 CLI에는 따로 진단 로직이 없다.
-단순히 `answer_question()`을 호출하고, 결과를 formatted text 또는 JSON으로 출력하는 얇은 실행 레이어다.
+단순히 `answer_question()`을 호출하고 결과를 formatted text 또는 JSON으로 출력하는 얇은 실행 레이어다.
 
 ---
 
@@ -300,9 +299,7 @@ CLI
 Python tests
 ```
 
-이번 작업의 의미는 단순히 언어를 바꾼 것이 아니다.
-
-TypeScript에서 검증한 Rule Engine 구조를 Python에서도 동일하게 재현했고, 이후 AI 실험을 이어갈 수 있는 실행 기반을 마련했다.
+언어를 바꾸면서 TypeScript에서 검증한 Rule Engine 구조를 Python에서도 동일하게 재현했고 이후 AI 실험을 이어갈 수 있는 실행 기반을 마련했다.
 
 정리하면 다음과 같다.
 
@@ -331,7 +328,7 @@ TypeScript에서 검증한 Rule Engine 구조를 Python에서도 동일하게 �
 5. Rule Engine 결과와 LLM 설명 생성의 역할 분리
 ```
 
-다만 바로 RAG를 붙이기보다는, 먼저 Rule Index와 검색 대상 필드를 정리하는 것이 우선일 것 같다.
+다만 바로 RAG를 붙이기보다는 먼저 Rule Index와 검색 대상 필드를 정리하는 것이 우선일 것 같다.
 
 ---
 
@@ -351,4 +348,4 @@ Ovendo의 방향은 여전히 같다.
 
 > 코드는 일반화하고, 지식은 데이터화한다.
 
-이제 이 구조를 Python 환경에서도 사용할 수 있게 되었고, 다음 단계에서는 Rule Index, Embedding, Retriever, RAG 구조를 조금씩 검토할 수 있다.
+이제 이 구조를 Python 환경에서도 사용할 수 있게 되었고 다음 단계에서는 Rule Index, Embedding, Retriever, RAG 구조를 조금씩 검토할 수 있다.
