@@ -314,24 +314,6 @@ Python tests
 
 ---
 
-## 다음 단계
-
-다음 단계에서는 Python Rule Engine을 기반으로 AI 실험 구조를 단계적으로 검토할 수 있다.
-
-후보 작업은 다음과 같다.
-
-```text
-1. Rule Index 설계
-2. Embedding 대상 필드 정리
-3. Retriever 구조 검토
-4. RAG 연결 가능성 실험
-5. Rule Engine 결과와 LLM 설명 생성의 역할 분리
-```
-
-다만 바로 RAG를 붙이기보다는 먼저 Rule Index와 검색 대상 필드를 정리하는 것이 우선일 것 같다.
-
----
-
 ## 정리
 
 Ovendo Chapter 3의 핵심은 다음과 같다.

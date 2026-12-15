@@ -211,19 +211,3 @@ Rule이 늘어날수록 Rule을 많이 추가하는 것보다 중요한 것이 �
 > 왜 이 Rule이 만들어졌는지 설명할 수 있는 구조를 유지하는 것
 
 이 점이 앞으로 Ovendo에서 중요해질 것 같다.
-
----
-
-## 다음 작업
-
-다음 작업에서는 `cookie_texture` 관련 질문을 classifier가 더 잘 이해하도록 개선할 예정이다.
-
-예정 작업은 다음과 같다.
-
-* texture 관련 intent 분류 추가
-* hard / dry / soft / cakey 같은 variant 정의
-* `cookie_texture` Rule과 classifier 결과 연결
-* CLI 출력에서 intent, variant, matchedRule 관계 확인
-
-현재는 Rule Search만 먼저 제대로 동작하는 단계다.
-다음 단계에서는 질문 분류와 Rule Search가 더 자연스럽게 이어지도록 정리할 예정이다.

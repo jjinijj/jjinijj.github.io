@@ -230,19 +230,5 @@ Ovendo는 LLM이 답을 바로 생성하는 구조가 아니다.
 
 > Ovendo는 LLM이 답을 생성하는 구조가 아니라, 검증 가능한 진단 기준을 운영하는 구조로 설계한다.
 
----
-
-## 다음 작업
-
-Audit을 통해 기존 Rule의 품질을 다시 확인했으므로, 다음 단계에서는 Rule 확장을 다시 진행할 수 있다.
-
-예정 작업은 다음과 같다.
-
-* `cookie_color` Rule 리서치 재개
-* Research Note 작성 기준 정리
-* Rule 생성 시 confidence 기준 명확화
-* LLM Draft와 Human Review 단계 분리
-* Rule Coverage 확장
-
 이번 작업은 잠깐 멈춰서 구멍을 확인하고 보강한 과정이었다.
 기능은 늘어나지 않았지만 앞으로 Rule이 늘어날 수 있는 기반은 더 단단해졌다.

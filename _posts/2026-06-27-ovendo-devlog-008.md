@@ -232,32 +232,6 @@ Rule Engine v1 자체를 크게 바꾸지 않고도 Rule을 추가할 수 있었
 
 ---
 
-## 다음 단계
-
-다음 작업에서는 Rule을 계속 늘리기 전에, 늘어난 Rule을 관리하기 위한 구조를 먼저 정리할 예정이다.
-
-예정 작업은 다음과 같다.
-
-```text
-1. Rule Specification 문서 정리
-2. Rule Index 설계 문서 작성
-3. cookie_doneness Research 및 Boundary 검토
-```
-
-특히 `cookie_doneness`는 바로 Rule로 만들지 않고 먼저 Research와 Boundary 검토를 진행할 예정이다.
-
-익음 판단은 색, 식감, 굽기 정도와 연결되기 쉬워 기존 Rule과 경계가 겹칠 수 있기 때문이다.
-
-그래서 다음 Rule을 추가하기 전에는 먼저 다음 질문을 확인해야 한다.
-
-```text
-doneness는 color와 어떻게 다른가?
-doneness는 texture와 어떻게 다른가?
-doneness는 baking condition과 어떻게 연결되는가?
-```
-
----
-
 ## 정리
 
 이번 작업은 Rule Coverage를 실제로 확장한 첫 단계에 가깝다.

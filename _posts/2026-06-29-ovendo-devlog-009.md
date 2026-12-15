@@ -237,24 +237,6 @@ Rule에 바로 들어가지 않는 지식도 `knowledge.md`에 남겨두면, 나
 
 ---
 
-## 다음 단계
-
-다음 작업에서는 이 문서 구조를 실제 Research 흐름에 적용해볼 예정이다.
-
-예정 작업은 다음과 같다.
-
-```text
-1. 기존 Research 문서 구조 점검
-2. knowledge.md / note.md / hold.md 역할 기준 정리
-3. 다음 Rule Research부터 knowledge.md 작성 적용
-4. Rule Specification과 Rule Index 설계에 반영
-5. Ovendo Lab의 Document RAG 실험 가능성 검토
-```
-
-당장은 Rule Engine을 위한 정리지만 장기적으로는 다양한 AI 접근 방식을 실험할 수 있는 기반이 될 수 있다.
-
----
-
 ## 정리
 
 이번 작업은 새로운 Rule을 추가한 작업은 아니었다.
